@@ -18,10 +18,10 @@ type Config struct {
 
 // CozeConfig Coze相关配置
 type CozeConfig struct {
-	BaseURL    string          `yaml:"api_base_url"`
-	APIKey     string          `yaml:"api_key"`
-	Timeout    time.Duration   `yaml:"timeout"`
-	MaxRetries int             `yaml:"max_retries"`
+	BaseURL string        `yaml:"api_base_url"`
+	APIKey  string        `yaml:"api_key"`
+	Timeout time.Duration `yaml:"timeout"`
+	MaxRetries int        `yaml:"max_retries"`
 	RateLimit  RateLimitConfig `yaml:"rate_limit"`
 }
 

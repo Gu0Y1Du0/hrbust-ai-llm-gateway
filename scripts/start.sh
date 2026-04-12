@@ -6,7 +6,7 @@ PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
 cd "$PROJECT_DIR"
 
-# 检查env文件
+# 检查 env 文件
 if [ ! -f ".env" ]; then
     if [ -f ".env.template" ]; then
         echo "[INFO] .env not found, creating from .env.template..."
@@ -17,7 +17,7 @@ if [ ! -f ".env" ]; then
     fi
 fi
 
-# 检查coze-studio服务是否运行
+# 检查 coze-studio 服务是否运行
 if ! docker ps --filter "name=hrbust-web" --filter "status=running" | grep -q hrbust-web 2>/dev/null || \
    ! docker ps --filter "name=hrbust-server" --filter "status=running" | grep -q hrbust-server 2>/dev/null; then
     echo "[WARN] hrbust-web or hrbust-server is not running. Please ensure studio is started first."
@@ -30,7 +30,7 @@ echo "[INFO] Waiting for service to be ready..."
 sleep 3
 
 # 检查容器状态
-if sudo docker ps --filter "name=hrbust-ai-llm-gateway" --filter "status=running" | grep -q hrbust-ai-llm-gateway; then
+if sudo docker ps --filter "name=hrbust-llm-gateway" --filter "status=running" | grep -q hrbust-llm-gateway; then
     echo "[INFO] llm-gateway is running"
     sudo docker-compose ps
 else

@@ -19,6 +19,15 @@ func RegisterRoutes(h *server.Hertz, serviceManager *service.ServiceManager) {
 	openAIHandler := NewOpenAIHandler(serviceManager.OpenAISvc)
 	modelsHandler := NewModelsHandler()
 
+	// api 路由 (与浏览器 /api/knowledge/list 兼容)
+	apiGroup := h.Group("/api")
+	{
+		knowledgeGroup := apiGroup.Group("/knowledge")
+		{
+			knowledgeGroup.POST("/list", knowledgeHandler.ListKnowledge)
+		}
+	}
+
 	// v1 路由
 	v1Group := h.Group("/v1")
 	{
@@ -78,8 +87,9 @@ func RegisterRoutes(h *server.Hertz, serviceManager *service.ServiceManager) {
 
 	}
 
-	// openApi 路由
-	openApiGroup := v1Group.Group("/open_api")
+	// openApi 路由 (直接挂载在根路径下，不在 /v1 下)
+	// 参考 coze-studio: /open_api/knowledge/document/create
+	openApiGroup := h.Group("/open_api")
 	{
 		knowledgeGroup := openApiGroup.Group("/knowledge")
 		{

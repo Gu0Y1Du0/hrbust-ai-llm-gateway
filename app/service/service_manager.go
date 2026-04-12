@@ -6,12 +6,12 @@ import "hrbust.edu.cn/hrbust-ai-llm-gateway/app/core"
 // ServiceManager 包装所有服务
 type ServiceManager struct {
 	AgentRunSvc     *AgentRunService
-	ConversationSvc *ConversationService
-	MessageSvc      *MessageService
-	UploadSvc       *UploadService
-	WorkflowSvc     *WorkflowService
-	KnowledgeSvc    *KnowledgeService
-	OpenAISvc       *OpenAIService
+	ConversationSvc  *ConversationService
+	MessageSvc       *MessageService
+	UploadSvc        *UploadService
+	WorkflowSvc      *WorkflowService
+	KnowledgeSvc     *KnowledgeService
+	OpenAISvc        *OpenAIService
 }
 
 // NewServiceManager 创建服务管理器

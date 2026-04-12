@@ -131,10 +131,13 @@ const (
 type DocumentSource int64
 
 const (
-	// local file upload
-	DocumentSource_Document DocumentSource = 0
-	// custom type
-	DocumentSource_Custom DocumentSource = 2
+	DocumentSource_Document DocumentSource = 0 // 本地/飞书文件上传 (tos_uri)
+	DocumentSource_WebURL  DocumentSource = 1 // 网页URL (web_id)
+	DocumentSource_Custom   DocumentSource = 2 // 自定义原始内容 (custom_content)
+	DocumentSource_Google   DocumentSource = 3 // Google三方源 (source_file_id)
+	DocumentSource_Notion   DocumentSource = 4 // Notion三方源 (source_file_id)
+	DocumentSource_Feishu   DocumentSource = 5 // 飞书 (tos_uri)
+	DocumentSource_OpenAPI  DocumentSource = 6 // OpenAPI上传 (source_file_id)
 )
 
 type ColumnType int64

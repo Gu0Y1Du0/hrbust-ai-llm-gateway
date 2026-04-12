@@ -16,6 +16,22 @@ func NewKnowledgeHandler(serviceManager *service.ServiceManager) *KnowledgeHandl
 	return &KnowledgeHandler{serviceManager: serviceManager}
 }
 
+// ListKnowledge 列出知识库列表 (与浏览器 /api/knowledge/list 兼容)
+// @router /api/knowledge/list [POST]
+func (kh *KnowledgeHandler) ListKnowledge(ctx context.Context, c *app.RequestContext) {
+	var req service.ListKnowledgeRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	resp, err := kh.serviceManager.KnowledgeSvc.ListKnowledge(ctx, req)
+	if err != nil {
+		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
 // CreateDocument 创建文档
 // @router /open_api/knowledge/document/create [POST]
 func (kh *KnowledgeHandler) CreateDocument(ctx context.Context, c *app.RequestContext) {
@@ -72,6 +88,13 @@ func (kh *KnowledgeHandler) ListDocument(ctx context.Context, c *app.RequestCont
 		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
+
+	// 验证 dataset_id 必填
+	if req.DatasetID == "" {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "dataset_id is required"})
+		return
+	}
+
 	resp, err := kh.serviceManager.KnowledgeSvc.ListDocumentOpen(ctx, req)
 	if err != nil {
 		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})

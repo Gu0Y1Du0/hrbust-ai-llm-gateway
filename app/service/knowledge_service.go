@@ -8,12 +8,68 @@ import (
 )
 
 type KnowledgeService struct {
-	client *core.CozeAPIClient // Coze API客户端
+	client *core.CozeAPIClient
 }
 
 // NewKnowledgeService 创建知识库服务实例
 func NewKnowledgeService(client *core.CozeAPIClient) *KnowledgeService {
-	return &KnowledgeService{client: client}
+	return &KnowledgeService{
+		client: client,
+	}
+}
+
+// ListKnowledgeRequest 列出知识库列表请求 (与浏览器 /api/knowledge/list 兼容)
+type ListKnowledgeRequest struct {
+	Filter     *KnowledgeFilter `json:"filter,omitempty"`
+	Page       int              `json:"page,omitempty"`
+	Size       int              `json:"size,omitempty"`
+	SpaceID    string           `json:"space_id,omitempty"`
+	OrderField OrderField       `json:"order_field,omitempty"`
+	ProjectID  string           `json:"project_id,omitempty"`
+}
+
+// KnowledgeFilter 知识库过滤条件
+type KnowledgeFilter struct {
+	ScopeType  int `json:"scope_type,omitempty"`  // 范围类型
+	FormatType int `json:"format_type,omitempty"` // 格式类型
+}
+
+// ListKnowledgeResponse 列出知识库列表响应
+type ListKnowledgeResponse struct {
+	DatasetList []Dataset `json:"dataset_list,omitempty"`
+	Total       int       `json:"total,omitempty"`
+	Code        int64     `json:"code,omitempty"`
+	Msg         string    `json:"msg,omitempty"`
+}
+
+// ListKnowledge 列出知识库列表 (透明传输上游响应)
+// POST /api/knowledge/list
+func (ks *KnowledgeService) ListKnowledge(ctx context.Context, req ListKnowledgeRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetBody(req).
+		SetResult(&resp)
+	r.SetAuthToken(ks.client.APIKey)
+
+	// 调用 Coze API 的 /v1/datasets 接口
+	respPtr, err := r.Post(ks.client.BaseURL + "/v1/datasets")
+	if err != nil {
+		return nil, fmt.Errorf("list knowledge failed: %w", err)
+	}
+
+	// 转换响应格式以匹配浏览器格式
+	result := make(map[string]interface{})
+	if data, ok := resp["data"].(map[string]interface{}); ok {
+		result["dataset_list"] = data["datasets"]
+		result["total"] = data["total"]
+	}
+	result["code"] = resp["code"]
+	result["msg"] = resp["msg"]
+
+	_ = respPtr // 避免未使用警告
+	return result, nil
 }
 
 // Pagination 分页配置结构体
@@ -125,12 +181,12 @@ type CreateDocumentResponse struct {
 func (ks *KnowledgeService) CreateDocumentOpen(ctx context.Context, req CreateDocumentRequest) (*CreateDocumentResponse, error) {
 	var resp CreateDocumentResponse
 
-	_, err := ks.client.Client.R().
+	r := ks.client.Client.R().
 		SetContext(ctx).
-		SetAuthToken(ks.client.APIKey).
 		SetBody(req).
-		SetResult(&resp).
-		Post(ks.client.BaseURL + "/open_api/knowledge/document/create")
+		SetResult(&resp)
+	r.SetAuthToken(ks.client.APIKey)
+	_, err := r.Post(ks.client.BaseURL + "/open_api/knowledge/document/create")
 	if err != nil {
 		return nil, fmt.Errorf("create document failed: %w", err)
 	}
@@ -157,12 +213,12 @@ type DeleteDocumentResponse struct {
 func (ks *KnowledgeService) DeleteDocumentOpen(ctx context.Context, req DeleteDocumentRequest) (*DeleteDocumentResponse, error) {
 	var resp DeleteDocumentResponse
 
-	_, err := ks.client.Client.R().
+	r := ks.client.Client.R().
 		SetContext(ctx).
-		SetAuthToken(ks.client.APIKey).
 		SetBody(req).
-		SetResult(&resp).
-		Post(ks.client.BaseURL + "/open_api/knowledge/document/delete")
+		SetResult(&resp)
+	r.SetAuthToken(ks.client.APIKey)
+	_, err := r.Post(ks.client.BaseURL + "/open_api/knowledge/document/delete")
 	if err != nil {
 		return nil, fmt.Errorf("delete document failed: %w", err)
 	}
@@ -192,25 +248,27 @@ type UpdateDocumentResponse struct {
 func (ks *KnowledgeService) UpdateDocumentOpen(ctx context.Context, req UpdateDocumentRequest) (*UpdateDocumentResponse, error) {
 	var resp UpdateDocumentResponse
 
-	_, err := ks.client.Client.R().
+	r := ks.client.Client.R().
 		SetContext(ctx).
-		SetAuthToken(ks.client.APIKey).
 		SetBody(req).
-		SetResult(&resp).
-		Post(ks.client.BaseURL + "/open_api/knowledge/document/update")
+		SetResult(&resp)
+	r.SetAuthToken(ks.client.APIKey)
+	_, err := r.Post(ks.client.BaseURL + "/open_api/knowledge/document/update")
 	if err != nil {
 		return nil, fmt.Errorf("update document failed: %w", err)
 	}
 	return &resp, nil
 }
 
+// ListDocumentRequest 列出文档请求 (POST /open_api/knowledge/document/list)
+// 参考 coze-studio: frontend/packages/arch/idl/src/auto-generated/knowledge/namespaces/openapi.ts
 type ListDocumentRequest struct {
-	DatasetID   string   `json:"dataset_id"`
-	DocumentIDs []string `json:"document_ids,omitempty"`
-	Page        int      `json:"page,omitempty"`
-	Size        int      `json:"size,omitempty"`
-	Keyword     string   `json:"keyword,omitempty"` // 根据名称搜索
-	Base        Base     `json:"Base,omitempty"`
+	DatasetID   string   `json:"dataset_id"`                     // 知识库ID (必填)
+	DocumentIDs []string `json:"document_ids,omitempty"`         // 文档ID列表
+	Page        int      `json:"page,omitempty"`                // 页码
+	Size        int      `json:"size,omitempty"`               // 每页大小
+	Keyword     string   `json:"keyword,omitempty"`             // 根据名称搜索
+	Base        *Base    `json:"Base,omitempty"`                // 基础请求参数 (指针类型避免空结构体)
 }
 
 type TableColumn struct {
@@ -302,27 +360,32 @@ type DocumentInfo struct {
 	DocumentIDNew string `json:"document_id_new,omitempty"` // 由于火山侧document是非数字串，新增这个字段返回string类型
 }
 
+// ListDocumentResponse 列出文档响应 (POST /open_api/knowledge/document/list)
+// 参考 coze-studio: frontend/packages/arch/idl/src/auto-generated/knowledge/namespaces/openapi.ts
 type ListDocumentResponse struct {
-	DocumentInfos []DocumentInfo `json:"document_infos,omitempty"`
-	Total         int            `json:"total,omitempty"`
-	Code          int64          `json:"code,omitempty"`
-	Msg           string         `json:"msg,omitempty"`
-	BaseResp      BaseResp       `json:"BaseResp"`
+	DocumentInfos []DocumentInfo `json:"document_infos,omitempty"` // 文档信息列表
+	Total         int64          `json:"total,omitempty"`          // 总数
+	Code          int64          `json:"code,omitempty"`           // 响应码
+	Msg           string         `json:"msg,omitempty"`            // 响应信息
+	BaseResp      BaseResp       `json:"BaseResp"`                 // 基础响应 (必选)
 }
 
-// ListDocumentOpen 列在文档信息
+// ListDocumentOpen 列出文档 (POST /open_api/knowledge/document/list)
+// 参考 coze-studio: frontend/packages/arch/idl/src/auto-generated/knowledge/namespaces/openapi.ts
 func (ks *KnowledgeService) ListDocumentOpen(ctx context.Context, req ListDocumentRequest) (*ListDocumentResponse, error) {
 	var resp ListDocumentResponse
 
-	_, err := ks.client.Client.R().
+	r := ks.client.Client.R().
 		SetContext(ctx).
-		SetAuthToken(ks.client.APIKey).
 		SetBody(req).
-		SetResult(&resp).
-		Post(ks.client.BaseURL + "/open_api/knowledge/document/list")
+		SetResult(&resp)
+	r.SetAuthToken(ks.client.APIKey)
+
+	_, err := r.Post(ks.client.BaseURL + "/open_api/knowledge/document/list")
 	if err != nil {
 		return nil, fmt.Errorf("list document failed: %w", err)
 	}
+
 	return &resp, nil
 }
 

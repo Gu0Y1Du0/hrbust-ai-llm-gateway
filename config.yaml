@@ -1,7 +1,7 @@
 coze:
   # Coze API 配置
-  api_base_url: "http://hrbust-web:80"
-  api_key: ""  # 通过环境变量OZE_API_KEY置
+  api_base_url: "http://hrbust-server:8888"
+  api_key: ""         # 通过环境变量 COZE_API_KEY 设置
 
   timeout: 60s
   max_retries: 3
