@@ -1,0 +1,22 @@
+coze:
+  # Coze API 配置
+  api_base_url: "http://hrbust-web:80"
+  api_key: ""  # 通过环境变量OZE_API_KEY置
+
+  timeout: 60s
+  max_retries: 3
+  rate_limit:
+    requests_per_second: 100
+    burst: 200
+
+gateway:
+  listen_address: ":8080"
+  cors:
+    allowed_origins:
+      - "*"
+    allowed_methods:
+      - "GET"
+      - "POST"
+      - "PUT"
+      - "DELETE"
+      - "OPTIONS"

@@ -1,0 +1,21 @@
+services:
+  llm-gateway:
+    build: .
+    image: hrbust-llm-gateway
+    container_name: hrbust-llm-gateway
+    ports:
+      - "0.0.0.0:48080:8080"
+    environment:
+      - COZE_API_BASE_URL=http://hrbust-web:80
+      - COZE_API_KEY=${COZE_API_KEY:-}
+    env_file:
+      - .env
+    networks:
+      - coze-studio_coze-network
+    restart: unless-stopped
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+
+networks:
+  coze-studio_coze-network:
+    external: true

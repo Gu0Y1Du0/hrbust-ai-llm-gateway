@@ -1,0 +1,593 @@
+package service
+
+import (
+	"context"
+	"fmt"
+
+	"hrbust.edu.cn/hrbust-ai-llm-gateway/app/core"
+)
+
+type KnowledgeService struct {
+	client *core.CozeAPIClient // Coze API客户端
+}
+
+// NewKnowledgeService 创建知识库服务实例
+func NewKnowledgeService(client *core.CozeAPIClient) *KnowledgeService {
+	return &KnowledgeService{client: client}
+}
+
+// Pagination 分页配置结构体
+type Pagination struct {
+	CurrentPage int64  `json:"current_page,omitempty"`  // 当前页码
+	TotalPages  int64  `json:"total_pages,omitempty"`   // 总页数
+	NextPageURL string `json:"next_page_url,omitempty"` // 下一页URL
+}
+
+// CrawlContent 前端爬取插件内容
+type CrawlContent struct {
+	Title      string                       `json:"title,omitempty"`      // 标题
+	Headers    []string                     `json:"headers,omitempty"`    // 表头
+	Content    []map[string]string          `json:"content,omitempty"`    // 抓取的完整信息
+	URL        string                       `json:"url,omitempty"`        // 抓取页面URL
+	Marks      map[string]string            `json:"marks,omitempty"`      // 抓取信息的XPATH
+	Tags       []string                     `json:"tags,omitempty"`       // 存储标记类型
+	Pagination *Pagination                  `json:"pagination,omitempty"` // 分页配置（可选）
+	SubMarks   map[string]map[string]string `json:"sub_marks,omitempty"`  // 子页面XPATH
+}
+
+// SourceInfo 多数据源信息
+type SourceInfo struct {
+	TosURI         string         `json:"tos_uri,omitempty"`         // 本地/飞书文件：TOS地址
+	WebID          string         `json:"web_id,omitempty"`          // weburl类型：knowledge创建的web_id
+	SourceFileID   string         `json:"source_file_id,omitempty"`  // 三方源/openapi：文件ID
+	DocumentSource DocumentSource `json:"document_source,omitempty"` // 文档来源类型
+	CustomContent  string         `json:"custom_content,omitempty"`  // 自定义原始内容（JSON字符串）
+	CrawlContent   *CrawlContent  `json:"crawl_content,omitempty"`   // 前端抓取内容（可选，指针+omitempty）
+	FileBase64     string         `json:"file_base64,omitempty"`     // 本地文件：base64字符串
+	FileType       string         `json:"file_type,omitempty"`       // 文件类型（如pdf）
+	WebURL         string         `json:"web_url,omitempty"`         // weburl类型：原始URL
+	ImagexURI      string         `json:"imagex_uri,omitempty"`      // ImageX地址（优先级高于tos_uri）
+	ReviewID       string         `json:"review_id,omitempty"`       // 预切片审阅ID（字符串类型，兼容非数字场景）
+}
+
+// UpdateRule 更新规则
+type UpdateRule struct {
+	UpdateType     UpdateType `json:"update_type,omitempty"`     // 更新类型
+	UpdateInterval int64      `json:"update_interval,omitempty"` // 更新间隔（天）
+}
+
+// TableSheet 表格Sheet信息
+type TableSheet struct {
+	SheetID       string `json:"sheet_id,omitempty"`        // 选中的sheet ID（字符串类型，兼容非数字）
+	HeaderLineIdx string `json:"header_line_idx,omitempty"` // 表头行数（从0开始，字符串类型）
+	StartLineIdx  string `json:"start_line_idx,omitempty"`  // 起始行号（从0开始，字符串类型）
+}
+
+// TabValue 标签值信息
+type TabValue struct {
+	Type        TabType     `json:"type,omitempty"`         // 标签值类型
+	LocalInput  string      `json:"local_input,omitempty"`  // 本地默认值
+	ParamSource ParamSource `json:"param_source,omitempty"` // 入参来源
+	VariableRef string      `json:"variable_ref,omitempty"` // 引用variable的key
+}
+
+type DocumentBase struct {
+	Name           string              `json:"name,omitempty"`            // 文档名称
+	SourceInfo     *SourceInfo         `json:"source_info,omitempty"`     // 来源信息（可选）
+	UpdateRule     *UpdateRule         `json:"update_rule,omitempty"`     // API类型更新配置（可选）
+	TableMeta      []TableColumn       `json:"table_meta,omitempty"`      // 表格元数据（表格类型需传）
+	TableSheet     *TableSheet         `json:"table_sheet,omitempty"`     // 表格解析信息（可选）
+	FilterStrategy *FilterStrategy     `json:"filter_strategy,omitempty"` // 过滤策略（可选）
+	Caption        string              `json:"caption,omitempty"`         // 图片人工标注描述（仅openapi）
+	VolcanoTabKv   map[string]TabValue `json:"volcano_tab_kv,omitempty"`  // 火山知识库标签
+}
+
+type SinkStrategy struct {
+	CheckIndex bool `json:"check_index,omitempty"` // 是否检查索引成功（可选）
+}
+
+type OpenSearchConfig struct {
+	Region         string `json:"region,omitempty"`          // 地域
+	InstanceID     string `json:"instance_id,omitempty"`     // 实例ID
+	PublicEndpoint string `json:"public_endpoint,omitempty"` // 公网端点
+	Username       string `json:"username,omitempty"`        // 用户名
+	Password       string `json:"password,omitempty"`        // 密码
+	InstanceName   string `json:"instance_name,omitempty"`   // 实例名称
+}
+
+type StorageStrategy struct {
+	StorageLocation  StorageLocation   `json:"storage_location"`             // 存储位置（必选）
+	OpenSearchConfig *OpenSearchConfig `json:"open_search_config,omitempty"` // 开放搜索配置（可选）
+}
+
+// CreateDocumentRequest 创建文件请求
+type CreateDocumentRequest struct {
+	DatasetID       string           `json:"dataset_id,omitempty"`       // 区分火山/coze知识库，可选
+	FormatType      FormatType       `json:"format_type,omitempty"`      // 文件格式类型
+	DocumentBases   []DocumentBase   `json:"document_bases,omitempty"`   // 待创建的文档信息（表格类型一次仅一个）
+	ChunkStrategy   *ChunkStrategy   `json:"chunk_strategy,omitempty"`   // 切片规则（可选）
+	SinkStrategy    SinkStrategy     `json:"sink_strategy,omitempty"`    // 数据落库规则
+	IsAppend        bool             `json:"is_append,omitempty"`        // 是否追加内容（表格专用，text类型不可用）
+	ParsingStrategy *ParsingStrategy `json:"parsing_strategy,omitempty"` // 解析策略（可选）
+	IndexStrategy   *IndexStrategy   `json:"index_strategy,omitempty"`   // 索引策略（可选）
+	StorageStrategy StorageStrategy  `json:"storage_strategy,omitempty"` // 存储策略
+	Base            *Base            `json:"Base,omitempty"`             // 基础请求参数（可选）
+}
+
+// CreateDocumentResponse 创建文件响应
+type CreateDocumentResponse struct {
+	DocumentInfos []DocumentInfo `json:"document_infos,omitempty"` // 创建成功的文档信息列表
+	Code          int64          `json:"code,omitempty"`           // 响应码
+	Msg           string         `json:"msg,omitempty"`            // 响应信息
+	BaseResp      BaseResp       `json:"BaseResp"`                 // 基础响应（必选）
+}
+
+func (ks *KnowledgeService) CreateDocumentOpen(ctx context.Context, req CreateDocumentRequest) (*CreateDocumentResponse, error) {
+	var resp CreateDocumentResponse
+
+	_, err := ks.client.Client.R().
+		SetContext(ctx).
+		SetAuthToken(ks.client.APIKey).
+		SetBody(req).
+		SetResult(&resp).
+		Post(ks.client.BaseURL + "/open_api/knowledge/document/create")
+	if err != nil {
+		return nil, fmt.Errorf("create document failed: %w", err)
+	}
+
+	return &resp, nil
+}
+
+// DeleteDocumentRequest 删除文件请求
+type DeleteDocumentRequest struct {
+	DocumentIDs    []string `json:"document_ids,omitempty"`     // 待删除的文档ID列表
+	DocumentIDsNew []string `json:"document_ids_new,omitempty"` // 火山知识库文档ID列表
+	DatasetID      string   `json:"dataset_id,omitempty"`       // 区分火山/coze知识库，不传默认coze
+	Base           *Base    `json:"Base,omitempty"`             // 基础请求参数（嵌套结构体，用指针避免空结构体序列化）
+}
+
+// DeleteDocumentResponse 删除文件响应
+type DeleteDocumentResponse struct {
+	Code     int64    `json:"code,omitempty"` // 响应码
+	Msg      string   `json:"msg,omitempty"`  // 响应信息
+	BaseResp BaseResp `json:"BaseResp"`       // 基础响应信息（非可选）
+}
+
+// DeleteDocumentOpen .
+func (ks *KnowledgeService) DeleteDocumentOpen(ctx context.Context, req DeleteDocumentRequest) (*DeleteDocumentResponse, error) {
+	var resp DeleteDocumentResponse
+
+	_, err := ks.client.Client.R().
+		SetContext(ctx).
+		SetAuthToken(ks.client.APIKey).
+		SetBody(req).
+		SetResult(&resp).
+		Post(ks.client.BaseURL + "/open_api/knowledge/document/delete")
+	if err != nil {
+		return nil, fmt.Errorf("delete document failed: %w", err)
+	}
+
+	return &resp, nil
+}
+
+// UpdateDocumentRequest 更新文档请求
+type UpdateDocumentRequest struct {
+	DocumentID   string         `json:"document_id,omitempty"`   // 待更新的文档ID
+	Status       DocumentStatus `json:"status,omitempty"`        // 文档状态（兼容老接口）
+	DocumentName string         `json:"document_name,omitempty"` // 待更新的文档名称
+	UpdateRule   *UpdateRule    `json:"update_rule,omitempty"`   // web类型更新配置（可选）
+	TableMeta    []TableColumn  `json:"table_meta,omitempty"`    // 表格元数据
+	Base         *Base          `json:"Base,omitempty"`          // 基础请求参数（可选）
+}
+
+// UpdateDocumentResponse 更新文档响应
+type UpdateDocumentResponse struct {
+	DocumentInfo *DocumentInfo `json:"document_info,omitempty"` // 文档信息
+	Code         int64         `json:"code,omitempty"`          // 响应码
+	Msg          string        `json:"msg,omitempty"`           // 响应信息
+	BaseResp     *BaseResp     `json:"BaseResp,omitempty"`      // 基础响应
+}
+
+// UpdateDocumentOpen .
+func (ks *KnowledgeService) UpdateDocumentOpen(ctx context.Context, req UpdateDocumentRequest) (*UpdateDocumentResponse, error) {
+	var resp UpdateDocumentResponse
+
+	_, err := ks.client.Client.R().
+		SetContext(ctx).
+		SetAuthToken(ks.client.APIKey).
+		SetBody(req).
+		SetResult(&resp).
+		Post(ks.client.BaseURL + "/open_api/knowledge/document/update")
+	if err != nil {
+		return nil, fmt.Errorf("update document failed: %w", err)
+	}
+	return &resp, nil
+}
+
+type ListDocumentRequest struct {
+	DatasetID   string   `json:"dataset_id"`
+	DocumentIDs []string `json:"document_ids,omitempty"`
+	Page        int      `json:"page,omitempty"`
+	Size        int      `json:"size,omitempty"`
+	Keyword     string   `json:"keyword,omitempty"` // 根据名称搜索
+	Base        Base     `json:"Base,omitempty"`
+}
+
+type TableColumn struct {
+	ID                 string     `json:"id,omitempty"`                   // 列id
+	ColumnName         string     `json:"column_name,omitempty"`          // 列名
+	IsSemantic         bool       `json:"is_semantic,omitempty"`          // 是否为语义匹配列
+	Sequence           string     `json:"sequence,omitempty"`             // 列在excel中的序号
+	ColumnType         ColumnType `json:"column_type,omitempty"`          // 列类型
+	ContainsEmptyValue bool       `json:"contains_empty_value,omitempty"` // 是否包含空值
+	Desc               string     `json:"desc,omitempty"`                 // 描述
+}
+
+type ChunkStrategy struct {
+	Separator         string        `json:"separator,omitempty"`           // 分隔符
+	MaxTokens         int64         `json:"max_tokens,omitempty"`          // TS Int64 -> Go int64
+	RemoveExtraSpaces bool          `json:"remove_extra_spaces,omitempty"` // 移除多余空格
+	RemoveUrlsEmails  bool          `json:"remove_urls_emails,omitempty"`  // 移除URL和邮箱
+	ChunkType         ChunkType     `json:"chunk_type,omitempty"`          // 分段类型（0则不使用配置）
+	ContentSchema     ContentSchema `json:"content_schema,omitempty"`      // 内容模式（1=链接阅读器）
+	CaptionType       CaptionType   `json:"caption_type,omitempty"`        // 图片标注类型
+	Overlap           int64         `json:"overlap,omitempty"`             // 分段重叠度
+	MaxLevel          int64         `json:"max_level,omitempty"`           // 最大层级数（按层级分段时生效）
+	SaveTitle         bool          `json:"save_title,omitempty"`          // 保留层级标题（按层级分段时生效）
+}
+
+type FilterStrategy struct {
+	FilterPage        []int64 `json:"filter_page,omitempty"`         // 过滤页数
+	FilterBoxPosition []int64 `json:"filter_box_position,omitempty"` // 过滤框位置
+}
+
+type ParsingStrategy struct {
+	ParsingType     ParsingType `json:"parsing_type,omitempty"`     // 解析类型
+	ImageExtraction bool        `json:"image_extraction,omitempty"` // 是否开启图片元素提取（精准解析时生效）
+	TableExtraction bool        `json:"table_extraction,omitempty"` // 是否开启表格元素提取（精准解析时生效）
+	ImageOcr        bool        `json:"image_ocr,omitempty"`        // 是否开启图片OCR（精准解析时生效）
+}
+
+type IndexStrategy struct {
+	VectorIndexing       bool   `json:"vector_indexing,omitempty"`       // 是否开启向量索引（默认true）
+	KeywordIndexing      bool   `json:"keyword_indexing,omitempty"`      // 是否开启关键词索引（默认true）
+	HierarchicalIndexing bool   `json:"hierarchical_indexing,omitempty"` // 是否开启分层索引
+	Model                string `json:"model,omitempty"`                 // 向量模型
+}
+
+type DocumentInfo struct {
+	Name       string `json:"name,omitempty"` // 可选字段
+	DocumentID string `json:"document_id,omitempty"`
+	/** 文件链接 */
+	TosURI string `json:"tos_uri,omitempty"`
+	/** 使用的bot数量 deprecated */
+	BotUsedCount int64 `json:"bot_used_count,omitempty"`
+	/** 创建时间 */
+	CreateTime int64 `json:"create_time,omitempty"`
+	/** 更新时间 */
+	UpdateTime     int64          `json:"update_time,omitempty"`
+	CreatorID      string         `json:"creator_id,omitempty"`      // 创建人
+	SliceCount     int64          `json:"slice_count,omitempty"`     // 包含分段数量
+	Type           string         `json:"type,omitempty"`            // 文件后缀 csv, pdf 等
+	Size           int64          `json:"size,omitempty"`            // 文件大小（字节数）
+	CharCount      int64          `json:"char_count,omitempty"`      // 字符数
+	Status         DocumentStatus `json:"status,omitempty"`          // 状态
+	HitCount       int64          `json:"hit_count,omitempty"`       // 命中次数
+	SourceType     DocumentSource `json:"source_type,omitempty"`     // 来源
+	UpdateType     UpdateType     `json:"update_type,omitempty"`     // 更新类型
+	UpdateInterval int64          `json:"update_interval,omitempty"` // 更新间隔
+	FormatType     FormatType     `json:"format_type,omitempty"`     // 文件类型
+	TableMeta      []TableColumn  `json:"table_meta,omitempty"`      // 表格类型元数据
+	WebURL         string         `json:"web_url,omitempty"`         // url地址
+	StatusDescript string         `json:"status_descript,omitempty"` // 状态的详细信息；如果切片失败，返回失败信息
+	SourceFileID   string         `json:"source_file_id,omitempty"`  // 源文件ID
+	IsDisconnect   bool           `json:"is_disconnect,omitempty"`   // 是否断开
+	SpaceID        string         `json:"space_id,omitempty"`        // 空间ID
+	/** 以下字段仅针对重构后的表格类型有用，用于前端判断
+	仅针对表格类型，是否允许编辑更新频率 */
+	EditableUpdateRule    bool          `json:"editable_update_rule,omitempty"`    // 表格类型：是否允许编辑更新频率
+	EditableAppendContent bool          `json:"editable_append_content,omitempty"` // 仅针对表格类型：是否允许添加内容/修改表结构
+	ChunkStrategy         ChunkStrategy `json:"chunk_strategy,omitempty"`          // 切片规则
+	ImagexURI             string        `json:"imagex_uri,omitempty"`              // imagex存储的文件链接
+	DocOutline            string        `json:"doc_outline,omitempty"`             // 层级分段文档树Json（未使用）
+	/** 解析策略 */
+	ParsingStrategy ParsingStrategy `json:"parsing_strategy,omitempty"` // 解析策略
+	IndexStrategy   IndexStrategy   `json:"index_strategy,omitempty"`   // 索引策略
+	FilterStrategy  FilterStrategy  `json:"filter_strategy,omitempty"`  // 过滤策略
+	DocTreeTosURL   string          `json:"doc_tree_tos_url,omitempty"` // 层级分段文档树tos_url
+	/** 预览用的原文档 tos_url */
+	PreviewTosURL string `json:"preview_tos_url,omitempty"` // 预览用的原文档tos_url
+	/** 预览用的原文档 tos_url */
+	ReviewID      int64  `json:"review_id,omitempty"`
+	DocumentIDNew string `json:"document_id_new,omitempty"` // 由于火山侧document是非数字串，新增这个字段返回string类型
+}
+
+type ListDocumentResponse struct {
+	DocumentInfos []DocumentInfo `json:"document_infos,omitempty"`
+	Total         int            `json:"total,omitempty"`
+	Code          int64          `json:"code,omitempty"`
+	Msg           string         `json:"msg,omitempty"`
+	BaseResp      BaseResp       `json:"BaseResp"`
+}
+
+// ListDocumentOpen 列在文档信息
+func (ks *KnowledgeService) ListDocumentOpen(ctx context.Context, req ListDocumentRequest) (*ListDocumentResponse, error) {
+	var resp ListDocumentResponse
+
+	_, err := ks.client.Client.R().
+		SetContext(ctx).
+		SetAuthToken(ks.client.APIKey).
+		SetBody(req).
+		SetResult(&resp).
+		Post(ks.client.BaseURL + "/open_api/knowledge/document/list")
+	if err != nil {
+		return nil, fmt.Errorf("list document failed: %w", err)
+	}
+	return &resp, nil
+}
+
+// ========== v1/datasets 接口 ==========
+
+// Dataset 数据集结构体
+type Dataset struct {
+	DatasetID            string          `json:"dataset_id,omitempty"`
+	Name                 string          `json:"name,omitempty"`
+	FileList             []string        `json:"file_list,omitempty"`
+	AllFileSize          int64           `json:"all_file_size,omitempty"`
+	BotUsedCount         int             `json:"bot_used_count,omitempty"`
+	Status               DatasetStatus   `json:"status,omitempty"`
+	ProcessingFileList   []string        `json:"processing_file_list,omitempty"`
+	UpdateTime           int64           `json:"update_time,omitempty"`
+	IconURL              string          `json:"icon_url,omitempty"`
+	Description          string          `json:"description,omitempty"`
+	IconURI              string          `json:"icon_uri,omitempty"`
+	CanEdit              bool            `json:"can_edit,omitempty"`
+	CreateTime           int64           `json:"create_time,omitempty"`
+	CreatorID            string          `json:"creator_id,omitempty"`
+	SpaceID              string          `json:"space_id,omitempty"`
+	CreatorName          string          `json:"creator_name,omitempty"`
+	AvatarURL            string          `json:"avatar_url,omitempty"`
+	FailedFileList       []string        `json:"failed_file_list,omitempty"`
+	FormatType           FormatType      `json:"format_type,omitempty"`
+	SliceCount           int64           `json:"slice_count,omitempty"`
+	HitCount             int64           `json:"hit_count,omitempty"`
+	DocCount             int64           `json:"doc_count,omitempty"`
+	ChunkStrategy        ChunkStrategy   `json:"chunk_strategy,omitempty"`
+	ProcessingFileIDList []string        `json:"processing_file_id_list,omitempty"`
+	ProjectID            string          `json:"project_id,omitempty"`
+	StorageLocation      StorageLocation `json:"storage_location,omitempty"`
+	DyKnowledgeID        string          `json:"dy_knowledge_id,omitempty"`
+	StorageConfigID      string          `json:"storage_config_id,omitempty"`
+	DyBotID              string          `json:"dy_bot_id,omitempty"`
+	DatasetType          DatasetType     `json:"dataset_type,omitempty"`
+	StorageConfig        *StorageConfig  `json:"storage_config,omitempty"`
+}
+
+// DatasetType 数据集类型
+type DatasetType int64
+
+const (
+	DatasetType_Coze    DatasetType = 0
+	DatasetType_Volcano DatasetType = 1
+)
+
+// StorageConfig 存储配置
+type StorageConfig struct {
+	VolcanoDatasetConfig *VolcanoDataset `json:"volcano_dataset_config,omitempty"`
+}
+
+// VolcanoDataset 火山数据集
+type VolcanoDataset struct {
+	ID         string               `json:"id,omitempty"`
+	Name       string               `json:"name,omitempty"`
+	FormatType FormatType           `json:"format_type,omitempty"`
+	Link       string               `json:"link,omitempty"`
+	Status     VolcanoDatasetStatus `json:"status,omitempty"`
+	Desc       string               `json:"desc,omitempty"`
+	Version    VolcanoDatasetType   `json:"version,omitempty"`
+	TabInfo    map[string]TabValue  `json:"tab_info,omitempty"`
+}
+
+// VolcanoDatasetStatus 火山知识库状态
+type VolcanoDatasetStatus int64
+
+const (
+	VolcanoDatasetStatus_Valid   VolcanoDatasetStatus = 0
+	VolcanoDatasetStatus_Invalid VolcanoDatasetStatus = 1
+)
+
+// VolcanoDatasetType 火山知识库版本
+type VolcanoDatasetType int64
+
+const (
+	VolcanoDatasetType_Standard VolcanoDatasetType = 1
+	VolcanoDatasetType_Ultimate VolcanoDatasetType = 2
+)
+
+// CreateDatasetRequest 创建数据集请求
+type CreateDatasetRequest struct {
+	Name            string          `json:"name,omitempty"`
+	Description     string          `json:"description,omitempty"`
+	SpaceID         string          `json:"space_id,omitempty"`
+	IconURI         string          `json:"icon_uri,omitempty"`
+	FormatType      FormatType      `json:"format_type,omitempty"`
+	BizID           string          `json:"biz_id,omitempty"`
+	ProjectID       string          `json:"project_id,omitempty"`
+	StorageLocation StorageLocation `json:"storage_location,omitempty"`
+	Base            *Base           `json:"Base,omitempty"`
+}
+
+// CreateDatasetResponse 创建数据集响应
+type CreateDatasetResponse struct {
+	DatasetID string   `json:"dataset_id,omitempty"`
+	Code      int64    `json:"code"`
+	Msg       string   `json:"msg"`
+	BaseResp  BaseResp `json:"BaseResp"`
+}
+
+// ListDatasetsRequest 列出会话请求
+type ListDatasetsRequest struct {
+	Page            int             `form:"page"`
+	Size            int             `form:"size"`
+	SpaceID         string          `form:"space_id"`
+	OrderField      OrderField      `form:"order_field"`
+	OrderType       OrderType       `form:"order_type"`
+	Name            string          `form:"name"`
+	StorageLocation StorageLocation `form:"storage_location"`
+	Base            *Base           `form:"Base"`
+}
+
+// ListDatasetsResponse 列出会话响应
+type ListDatasetsResponse struct {
+	Datasets []Dataset `json:"datasets,omitempty"`
+	Total    int       `json:"total,omitempty"`
+	Code     int64     `json:"code"`
+	Msg      string    `json:"msg"`
+	BaseResp BaseResp  `json:"BaseResp"`
+}
+
+// RetrieveDatasetRequest 获取数据集详情请求
+type RetrieveDatasetRequest struct {
+	DatasetID string `json:"dataset_id,omitempty"`
+	Base      *Base  `json:"Base,omitempty"`
+}
+
+// RetrieveDatasetResponse 获取数据集详情响应
+type RetrieveDatasetResponse struct {
+	Dataset  Dataset  `json:"dataset,omitempty"`
+	Code     int64    `json:"code"`
+	Msg      string   `json:"msg"`
+	BaseResp BaseResp `json:"BaseResp"`
+}
+
+// UpdateDatasetRequest 更新数据集请求
+type UpdateDatasetRequest struct {
+	DatasetID   string        `json:"dataset_id,omitempty"`
+	Name        string        `json:"name,omitempty"`
+	IconURI     string        `json:"icon_uri,omitempty"`
+	Description string        `json:"description,omitempty"`
+	Status      DatasetStatus `json:"status,omitempty"`
+	Base        *Base         `json:"Base,omitempty"`
+}
+
+// UpdateDatasetResponse 更新数据集响应
+type UpdateDatasetResponse struct {
+	Code     int64    `json:"code"`
+	Msg      string   `json:"msg"`
+	BaseResp BaseResp `json:"BaseResp"`
+}
+
+// DeleteDatasetRequest 删除数据集请求
+type DeleteDatasetRequest struct {
+	DatasetID string `json:"dataset_id,omitempty"`
+	Base      *Base  `json:"Base,omitempty"`
+}
+
+// DeleteDatasetResponse 删除数据集响应
+type DeleteDatasetResponse struct {
+	Code     int64    `json:"code"`
+	Msg      string   `json:"msg"`
+	BaseResp BaseResp `json:"BaseResp"`
+}
+
+// CreateDataset 创建数据集
+// POST /v1/datasets
+func (ks *KnowledgeService) CreateDataset(ctx context.Context, req *CreateDatasetRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	_, err := ks.client.Client.R().
+		SetContext(ctx).
+		SetAuthToken(ks.client.APIKey).
+		SetBody(req).
+		SetResult(&resp).
+		Post(ks.client.BaseURL + "/v1/datasets")
+	if err != nil {
+		return nil, fmt.Errorf("create dataset failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// ListDatasets 列出会话（透明传输上游响应）
+// GET /v1/datasets
+func (ks *KnowledgeService) ListDatasets(ctx context.Context, req *ListDatasetsRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetAuthToken(ks.client.APIKey).
+		SetResult(&resp)
+
+	if req.Page > 0 {
+		r.SetQueryParam("page", fmt.Sprintf("%d", req.Page))
+	}
+	if req.Size > 0 {
+		r.SetQueryParam("size", fmt.Sprintf("%d", req.Size))
+	}
+	if req.SpaceID != "" {
+		r.SetQueryParam("space_id", req.SpaceID)
+	}
+	if req.Name != "" {
+		r.SetQueryParam("name", req.Name)
+	}
+
+	_, err := r.Get(ks.client.BaseURL + "/v1/datasets")
+	if err != nil {
+		return nil, fmt.Errorf("list datasets failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// RetrieveDataset 获取数据集详情
+// GET /v1/datasets/:dataset_id
+func (ks *KnowledgeService) RetrieveDataset(ctx context.Context, datasetID string) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	_, err := ks.client.Client.R().
+		SetContext(ctx).
+		SetAuthToken(ks.client.APIKey).
+		SetResult(&resp).
+		Get(ks.client.BaseURL + "/v1/datasets/" + datasetID)
+	if err != nil {
+		return nil, fmt.Errorf("retrieve dataset failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// UpdateDataset 更新数据集
+// PATCH /v1/datasets/:dataset_id
+func (ks *KnowledgeService) UpdateDataset(ctx context.Context, datasetID string, req *UpdateDatasetRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	_, err := ks.client.Client.R().
+		SetContext(ctx).
+		SetAuthToken(ks.client.APIKey).
+		SetBody(req).
+		SetResult(&resp).
+		Patch(ks.client.BaseURL + "/v1/datasets/" + datasetID)
+	if err != nil {
+		return nil, fmt.Errorf("update dataset failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// DeleteDataset 删除数据集
+// DELETE /v1/datasets/:dataset_id
+func (ks *KnowledgeService) DeleteDataset(ctx context.Context, datasetID string, req *DeleteDatasetRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	_, err := ks.client.Client.R().
+		SetContext(ctx).
+		SetAuthToken(ks.client.APIKey).
+		SetBody(req).
+		SetResult(&resp).
+		Delete(ks.client.BaseURL + "/v1/datasets/" + datasetID)
+	if err != nil {
+		return nil, fmt.Errorf("delete dataset failed: %w", err)
+	}
+
+	return resp, nil
+}
