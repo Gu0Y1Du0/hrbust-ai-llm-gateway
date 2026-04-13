@@ -43,7 +43,7 @@ func RegisterRoutes(h *server.Hertz, serviceManager *service.ServiceManager) {
 			datasetsGroup.POST("", knowledgeHandler.CreateDataset)
 			datasetsGroup.GET("", knowledgeHandler.ListDatasets)
 			datasetsGroup.GET("/:dataset_id", knowledgeHandler.RetrieveDataset)
-			datasetsGroup.PATCH("/:dataset_id", knowledgeHandler.UpdateDataset)
+				datasetsGroup.PUT("/:dataset_id", knowledgeHandler.UpdateDataset)
 			datasetsGroup.DELETE("/:dataset_id", knowledgeHandler.DeleteDataset)
 		}
 

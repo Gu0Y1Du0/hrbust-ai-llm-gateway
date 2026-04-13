@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"hrbust.edu.cn/hrbust-ai-llm-gateway/app/core"
@@ -488,25 +489,29 @@ type CreateDatasetResponse struct {
 	BaseResp  BaseResp `json:"BaseResp"`
 }
 
-// ListDatasetsRequest 列出会话请求
+// ListDatasetsRequest 列出会话请求 (OpenAPI GET /v1/datasets)
 type ListDatasetsRequest struct {
-	Page            int             `form:"page"`
-	Size            int             `form:"size"`
-	SpaceID         string          `form:"space_id"`
-	OrderField      OrderField      `form:"order_field"`
-	OrderType       OrderType       `form:"order_type"`
-	Name            string          `form:"name"`
-	StorageLocation StorageLocation `form:"storage_location"`
-	Base            *Base           `form:"Base"`
+	Name        string          `form:"name"`
+	FormatType  FormatType     `form:"format_type"`
+	PageNum     int            `form:"page_num"`
+	PageSize    int            `form:"page_size"`
+	SpaceID     string         `form:"space_id"`
+	ProjectID   string         `form:"project_id"`
+	Base        *Base          `form:"Base"`
 }
 
 // ListDatasetsResponse 列出会话响应
 type ListDatasetsResponse struct {
-	Datasets []Dataset `json:"datasets,omitempty"`
-	Total    int       `json:"total,omitempty"`
-	Code     int64     `json:"code"`
-	Msg      string    `json:"msg"`
-	BaseResp BaseResp  `json:"BaseResp"`
+	Data       *DatasetListData `json:"data,omitempty"`
+	Code       int64            `json:"code,omitempty"`
+	Msg        string           `json:"msg,omitempty"`
+	BaseResp   BaseResp         `json:"BaseResp"`
+}
+
+// DatasetListData 数据集列表数据
+type DatasetListData struct {
+	DatasetList []Dataset `json:"dataset_list,omitempty"`
+	TotalCount  int       `json:"total_count,omitempty"`
 }
 
 // RetrieveDatasetRequest 获取数据集详情请求
@@ -525,12 +530,10 @@ type RetrieveDatasetResponse struct {
 
 // UpdateDatasetRequest 更新数据集请求
 type UpdateDatasetRequest struct {
-	DatasetID   string        `json:"dataset_id,omitempty"`
-	Name        string        `json:"name,omitempty"`
-	IconURI     string        `json:"icon_uri,omitempty"`
-	Description string        `json:"description,omitempty"`
-	Status      DatasetStatus `json:"status,omitempty"`
-	Base        *Base         `json:"Base,omitempty"`
+	Name        string `json:"name,omitempty"`
+	FileID      string `json:"file_id,omitempty"`
+	Description string `json:"description,omitempty"`
+	Base        *Base  `json:"Base,omitempty"`
 }
 
 // UpdateDatasetResponse 更新数据集响应
@@ -581,17 +584,23 @@ func (ks *KnowledgeService) ListDatasets(ctx context.Context, req *ListDatasetsR
 		SetAuthToken(ks.client.APIKey).
 		SetResult(&resp)
 
-	if req.Page > 0 {
-		r.SetQueryParam("page", fmt.Sprintf("%d", req.Page))
+	if req.PageNum > 0 {
+		r.SetQueryParam("page_num", fmt.Sprintf("%d", req.PageNum))
 	}
-	if req.Size > 0 {
-		r.SetQueryParam("size", fmt.Sprintf("%d", req.Size))
+	if req.PageSize > 0 {
+		r.SetQueryParam("page_size", fmt.Sprintf("%d", req.PageSize))
 	}
 	if req.SpaceID != "" {
 		r.SetQueryParam("space_id", req.SpaceID)
 	}
+	if req.ProjectID != "" {
+		r.SetQueryParam("project_id", req.ProjectID)
+	}
 	if req.Name != "" {
 		r.SetQueryParam("name", req.Name)
+	}
+	if req.FormatType != 0 {
+		r.SetQueryParam("format_type", fmt.Sprintf("%d", req.FormatType))
 	}
 
 	_, err := r.Get(ks.client.BaseURL + "/v1/datasets")
@@ -620,7 +629,7 @@ func (ks *KnowledgeService) RetrieveDataset(ctx context.Context, datasetID strin
 }
 
 // UpdateDataset 更新数据集
-// PATCH /v1/datasets/:dataset_id
+// PUT /v1/datasets/:dataset_id
 func (ks *KnowledgeService) UpdateDataset(ctx context.Context, datasetID string, req *UpdateDatasetRequest) (map[string]interface{}, error) {
 	var resp map[string]interface{}
 
@@ -629,7 +638,7 @@ func (ks *KnowledgeService) UpdateDataset(ctx context.Context, datasetID string,
 		SetAuthToken(ks.client.APIKey).
 		SetBody(req).
 		SetResult(&resp).
-		Patch(ks.client.BaseURL + "/v1/datasets/" + datasetID)
+		Put(ks.client.BaseURL + "/v1/datasets/" + datasetID)
 	if err != nil {
 		return nil, fmt.Errorf("update dataset failed: %w", err)
 	}
@@ -642,12 +651,17 @@ func (ks *KnowledgeService) UpdateDataset(ctx context.Context, datasetID string,
 func (ks *KnowledgeService) DeleteDataset(ctx context.Context, datasetID string, req *DeleteDatasetRequest) (map[string]interface{}, error) {
 	var resp map[string]interface{}
 
-	_, err := ks.client.Client.R().
+	r := ks.client.Client.R().
 		SetContext(ctx).
 		SetAuthToken(ks.client.APIKey).
-		SetBody(req).
-		SetResult(&resp).
-		Delete(ks.client.BaseURL + "/v1/datasets/" + datasetID)
+		SetResult(&resp)
+
+	if req.Base != nil {
+		baseJSON, _ := json.Marshal(req.Base)
+		r.SetQueryParam("Base", string(baseJSON))
+	}
+
+	_, err := r.Delete(ks.client.BaseURL + "/v1/datasets/" + datasetID)
 	if err != nil {
 		return nil, fmt.Errorf("delete dataset failed: %w", err)
 	}
