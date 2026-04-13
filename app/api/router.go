@@ -47,6 +47,12 @@ func RegisterRoutes(h *server.Hertz, serviceManager *service.ServiceManager) {
 			datasetsGroup.DELETE("/:dataset_id", knowledgeHandler.DeleteDataset)
 		}
 
+		// bots 路由
+		botsGroup := v1Group.Group("/bots")
+		{
+			botsGroup.GET("/:bot_id", knowledgeHandler.OpenGetBotInfo)
+		}
+
 		// conversations 路由
 		conversationsGroup := v1Group.Group("/conversations")
 		{

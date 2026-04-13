@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
@@ -186,6 +187,33 @@ func (kh *KnowledgeHandler) DeleteDataset(ctx context.Context, c *app.RequestCon
 		return
 	}
 	resp, err := kh.serviceManager.KnowledgeSvc.DeleteDataset(ctx, datasetID, &req)
+	if err != nil {
+		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+// OpenGetBotInfo 获取Bot详情
+// @router /v1/bots/:bot_id [GET]
+func (kh *KnowledgeHandler) OpenGetBotInfo(ctx context.Context, c *app.RequestContext) {
+	botIDStr := c.Param("bot_id")
+	if botIDStr == "" {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "bot_id is required"})
+		return
+	}
+	var botID int64
+	if _, err := fmt.Sscanf(botIDStr, "%d", &botID); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "invalid bot_id format"})
+		return
+	}
+	var req service.OpenGetBotInfoRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	req.BotID = botID
+	resp, err := kh.serviceManager.KnowledgeSvc.OpenGetBotInfo(ctx, &req)
 	if err != nil {
 		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return

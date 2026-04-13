@@ -249,6 +249,14 @@ const (
 	OauthPlugin  InterruptType = 7
 )
 
+// BotMode bot类型 (单Agent或多Agent)
+type BotMode int64
+
+const (
+	BotMode_SingleAgent BotMode = 1 // 单Agent
+	BotMode_MultiAgent  BotMode = 2 // 多Agent
+)
+
 type TrafficEnv struct {
 	Open bool   `thrift:"Open,1" form:"Open" json:"Open" query:"Open"`
 	Env  string `thrift:"Env,2" form:"Env" json:"Env" query:"Env"`

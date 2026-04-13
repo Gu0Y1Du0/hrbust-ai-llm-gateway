@@ -668,3 +668,140 @@ func (ks *KnowledgeService) DeleteDataset(ctx context.Context, datasetID string,
 
 	return resp, nil
 }
+
+// ========== v1/bots/:bot_id 接口 (透明传入无感转发) ==========
+
+// OpenGetBotInfoRequest 获取Bot信息请求
+// GET /v1/bots/:bot_id
+type OpenGetBotInfoRequest struct {
+	BotID       int64  `path:"bot_id"`        // Bot ID (必填)
+	IsPublished *bool  `form:"is_published"`  // 是否获取已发布的Bot (可选)
+	ConnectorID *int64 `form:"connector_id"`  // 连接器ID (可选)
+	Base        *Base  `form:"Base"`          // 基础请求参数 (可选)
+}
+
+// OpenGetBotInfoResponse 获取Bot信息响应
+type OpenGetBotInfoResponse struct {
+	Data     *OpenAPIBotInfo `json:"data,omitempty"`
+	Code     int64           `json:"code,omitempty"`
+	Msg      string          `json:"msg,omitempty"`
+	BaseResp *BaseResp       `json:"BaseResp,omitempty"`
+}
+
+// OpenAPIBotInfo Bot详细信息
+type OpenAPIBotInfo struct {
+	BotID                int64                 `json:"bot_id,string,omitempty"`
+	Name                 string                `json:"name,omitempty"`
+	Description          string                `json:"description,omitempty"`
+	IconURL              string                `json:"icon_url,omitempty"`
+	CreateTime           int64                 `json:"create_time,omitempty"`
+	UpdateTime           int64                 `json:"update_time,omitempty"`
+	Version              string                `json:"version,omitempty"`
+	PromptInfo           *PromptInfo           `json:"prompt_info,omitempty"`
+	OnboardingInfo       *OnboardingInfo       `json:"onboarding_info,omitempty"`
+	BotMode              BotMode               `json:"bot_mode,omitempty"`
+	ModelInfo            *ModelInfo            `json:"model_info,omitempty"`
+	PluginInfoList       []*PluginInfo         `json:"plugin_info_list,omitempty"`
+	Knowledge            *CommonKnowledge      `json:"knowledge,omitempty"`
+	WorkflowInfoList     []*WorkflowInfo       `json:"workflow_info_list,omitempty"`
+	ShortcutCommands     []*ShortcutCommandInfo `json:"shortcut_commands,omitempty"`
+	DefaultUserInputType string                `json:"default_user_input_type,omitempty"`
+	SuggestReplyInfo     *SuggestReplyInfo     `json:"suggest_reply_info,omitempty"`
+	BackgroundImageInfo  *BackgroundImageInfo  `json:"background_image_info,omitempty"`
+	Variables            []*Variable           `json:"variables,omitempty"`
+}
+
+// PromptInfo 提示词信息
+type PromptInfo struct {
+	Prompt string `json:"prompt,omitempty"`
+}
+
+// OnboardingInfo 开场白信息
+type OnboardingInfo struct {
+	Prompt string `json:"prompt,omitempty"`
+}
+
+// ModelInfo 模型信息
+type ModelInfo struct {
+	ModelID   int64  `json:"model_id,string,omitempty"`
+	ModelIDStr string `json:"model_id_str,omitempty"`
+	ModelName string `json:"model_name,omitempty"`
+}
+
+// PluginInfo 插件信息
+type PluginInfo struct {
+	PluginID   int64  `json:"plugin_id,string,omitempty"`
+	Name       string `json:"name,omitempty"`
+	APIVersion string `json:"api_version,omitempty"`
+}
+
+// CommonKnowledge 知识库信息
+type CommonKnowledge struct {
+	KnowledgeInfos []*KnowledgeInfo `json:"knowledge_infos,omitempty"`
+}
+
+// KnowledgeInfo 知识库详情
+type KnowledgeInfo struct {
+	KnowledgeID int64  `json:"knowledge_id,string,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+// WorkflowInfo 工作流信息
+type WorkflowInfo struct {
+	WorkflowID int64  `json:"workflow_id,string,omitempty"`
+	Name       string `json:"name,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+// ShortcutCommandInfo 快捷指令信息
+type ShortcutCommandInfo struct {
+	CommandID   int64  `json:"command_id,string,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Command     string `json:"command,omitempty"`
+	Description string `json:"description,omitempty"`
+}
+
+// SuggestReplyInfo 建议回复信息
+type SuggestReplyInfo struct {
+	Questions []string `json:"questions,omitempty"`
+}
+
+// BackgroundImageInfo 背景图信息
+type BackgroundImageInfo struct {
+	ImageURL string `json:"image_url,omitempty"`
+}
+
+// Variable 变量信息
+type Variable struct {
+	Name        string `json:"name,omitempty"`
+	Description string `json:"description,omitempty"`
+	Type        string `json:"type,omitempty"`
+	Default     string `json:"default,omitempty"`
+	Required    bool   `json:"required,omitempty"`
+}
+
+// OpenGetBotInfo 获取Bot详情 (透明传入无感转发)
+// GET /v1/bots/:bot_id
+func (ks *KnowledgeService) OpenGetBotInfo(ctx context.Context, req *OpenGetBotInfoRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetAuthToken(ks.client.APIKey).
+		SetResult(&resp)
+
+	if req.IsPublished != nil {
+		r.SetQueryParam("is_published", fmt.Sprintf("%t", *req.IsPublished))
+	}
+	if req.ConnectorID != nil && *req.ConnectorID != 0 {
+		r.SetQueryParam("connector_id", fmt.Sprintf("%d", *req.ConnectorID))
+	}
+
+	_, err := r.Get(ks.client.BaseURL + "/v1/bots/" + fmt.Sprintf("%d", req.BotID))
+	if err != nil {
+		return nil, fmt.Errorf("get bot info failed: %w", err)
+	}
+
+	return resp, nil
+}
