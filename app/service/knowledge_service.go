@@ -94,6 +94,8 @@ type CrawlContent struct {
 
 // SourceInfo 多数据源信息
 type SourceInfo struct {
+	Source         DocumentSource `json:"source,omitempty"`           // 文档来源类型 (0=本地/飞书, 1=网页, 2=自定义)
+	URI            string         `json:"uri,omitempty"`              // 文件URI路径
 	TosURI         string         `json:"tos_uri,omitempty"`         // 本地/飞书文件：TOS地址
 	WebID          string         `json:"web_id,omitempty"`          // weburl类型：knowledge创建的web_id
 	SourceFileID   string         `json:"source_file_id,omitempty"`  // 三方源/openapi：文件ID
