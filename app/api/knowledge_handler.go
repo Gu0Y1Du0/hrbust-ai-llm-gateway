@@ -220,3 +220,191 @@ func (kh *KnowledgeHandler) OpenGetBotInfo(ctx context.Context, c *app.RequestCo
 	}
 	c.JSON(consts.StatusOK, resp)
 }
+
+// ListDocumentApi 列出文档 (自动使用保存的 session_key)
+// @router /api/knowledge/document/list [POST]
+func (kh *KnowledgeHandler) ListDocumentApi(ctx context.Context, c *app.RequestContext) {
+	var req service.ListDocumentApiRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if req.DatasetID == 0 {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "dataset_id is required"})
+		return
+	}
+	resp, err := kh.serviceManager.KnowledgeSvc.ListDocumentApi(ctx, req)
+	if err != nil {
+		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+// ListSliceApi 列出切片 (自动使用保存的 session_key)
+// @router /api/knowledge/slice/list [POST]
+func (kh *KnowledgeHandler) ListSliceApi(ctx context.Context, c *app.RequestContext) {
+	var req service.ListSliceApiRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	resp, err := kh.serviceManager.KnowledgeSvc.ListSliceApi(ctx, req)
+	if err != nil {
+		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+// DatasetDetailApi 获取知识库详情 (自动使用保存的 session_key)
+// @router /api/knowledge/detail [POST]
+func (kh *KnowledgeHandler) DatasetDetailApi(ctx context.Context, c *app.RequestContext) {
+	var req service.DatasetDetailApiRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if len(req.DatasetIDs) == 0 {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "dataset_ids is required"})
+		return
+	}
+	resp, err := kh.serviceManager.KnowledgeSvc.DatasetDetailApi(ctx, req)
+	if err != nil {
+		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+// CreateDocumentReviewApi 创建文档审核 (自动使用保存的 session_key)
+// @router /api/knowledge/review/create [POST]
+func (kh *KnowledgeHandler) CreateDocumentReviewApi(ctx context.Context, c *app.RequestContext) {
+	var req service.CreateDocumentReviewApiRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if req.DatasetID == "" {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "dataset_id is required"})
+		return
+	}
+	if len(req.Reviews) == 0 {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "reviews is required"})
+		return
+	}
+	resp, err := kh.serviceManager.KnowledgeSvc.CreateDocumentReviewApi(ctx, req)
+	if err != nil {
+		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+// MGetDocumentReviewApi 批量获取文档审核 (自动使用保存的 session_key)
+// @router /api/knowledge/review/mget [POST]
+func (kh *KnowledgeHandler) MGetDocumentReviewApi(ctx context.Context, c *app.RequestContext) {
+	var req service.MGetDocumentReviewApiRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if req.DatasetID == "" {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "dataset_id is required"})
+		return
+	}
+	if len(req.ReviewIDs) == 0 {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "review_ids is required"})
+		return
+	}
+	resp, err := kh.serviceManager.KnowledgeSvc.MGetDocumentReviewApi(ctx, req)
+	if err != nil {
+		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+// SaveDocumentReviewApi 保存文档审核 (自动使用保存的 session_key)
+// @router /api/knowledge/review/save [POST]
+func (kh *KnowledgeHandler) SaveDocumentReviewApi(ctx context.Context, c *app.RequestContext) {
+	var req service.SaveDocumentReviewApiRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if req.DatasetID == 0 {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "dataset_id is required"})
+		return
+	}
+	if req.ReviewID == 0 {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "review_id is required"})
+		return
+	}
+	resp, err := kh.serviceManager.KnowledgeSvc.SaveDocumentReviewApi(ctx, req)
+	if err != nil {
+		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+// UploadFileApi 上传文件 (自动使用保存的 session_key)
+// @router /api/bot/upload_file [POST]
+func (kh *KnowledgeHandler) UploadFileApi(ctx context.Context, c *app.RequestContext) {
+	var req service.UploadFileApiRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if req.FileHead == nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "file_head is required"})
+		return
+	}
+	resp, err := kh.serviceManager.KnowledgeSvc.UploadFileApi(ctx, req)
+	if err != nil {
+		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+// CreateDocumentApi 创建文档 (自动使用保存的 session_key)
+// @router /api/knowledge/document/create [POST]
+func (kh *KnowledgeHandler) CreateDocumentApi(ctx context.Context, c *app.RequestContext) {
+	var req service.CreateDocumentApiRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if req.DatasetID == 0 {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "dataset_id is required"})
+		return
+	}
+	resp, err := kh.serviceManager.KnowledgeSvc.CreateDocumentApi(ctx, req)
+	if err != nil {
+		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}
+
+// GetDocumentProgressApi 获取文档处理进度 (自动使用保存的 session_key)
+// @router /api/knowledge/document/progress/get [POST]
+func (kh *KnowledgeHandler) GetDocumentProgressApi(ctx context.Context, c *app.RequestContext) {
+	var req service.GetDocumentProgressApiRequest
+	if err := c.BindAndValidate(&req); err != nil {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	if len(req.DocumentIDs) == 0 {
+		c.JSON(consts.StatusBadRequest, map[string]string{"error": "document_ids is required"})
+		return
+	}
+	resp, err := kh.serviceManager.KnowledgeSvc.GetDocumentProgressApi(ctx, req)
+	if err != nil {
+		c.JSON(consts.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	c.JSON(consts.StatusOK, resp)
+}

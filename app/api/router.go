@@ -18,13 +18,26 @@ func RegisterRoutes(h *server.Hertz, serviceManager *service.ServiceManager) {
 	knowledgeHandler := NewKnowledgeHandler(serviceManager)
 	openAIHandler := NewOpenAIHandler(serviceManager.OpenAISvc)
 	modelsHandler := NewModelsHandler()
+	userHandler := NewUserHandler(serviceManager.UserSvc)
 
 	// api 路由 (与浏览器 /api/knowledge/list 兼容)
 	apiGroup := h.Group("/api")
 	{
+		// bot 接口 (session_key cookie认证)
+		apiGroup.POST("/bot/upload_file", knowledgeHandler.UploadFileApi)
+
 		knowledgeGroup := apiGroup.Group("/knowledge")
 		{
 			knowledgeGroup.POST("/list", knowledgeHandler.ListKnowledge)
+			// 文档/切片/详情/审核接口 (session_key cookie认证)
+			knowledgeGroup.POST("/document/list", knowledgeHandler.ListDocumentApi)
+			knowledgeGroup.POST("/document/create", knowledgeHandler.CreateDocumentApi)
+			knowledgeGroup.POST("/document/progress/get", knowledgeHandler.GetDocumentProgressApi)
+			knowledgeGroup.POST("/slice/list", knowledgeHandler.ListSliceApi)
+			knowledgeGroup.POST("/detail", knowledgeHandler.DatasetDetailApi)
+			knowledgeGroup.POST("/review/create", knowledgeHandler.CreateDocumentReviewApi)
+			knowledgeGroup.POST("/review/mget", knowledgeHandler.MGetDocumentReviewApi)
+			knowledgeGroup.POST("/review/save", knowledgeHandler.SaveDocumentReviewApi)
 		}
 	}
 
@@ -118,5 +131,14 @@ func RegisterRoutes(h *server.Hertz, serviceManager *service.ServiceManager) {
 			chatGroup.POST("", agentHandler.ChatV3)
 			chatGroup.POST("/cancel", agentHandler.CancelChatApi)
 		}
+	}
+
+	// passport 路由 (用户认证)
+	passportGroup := h.Group("/api/passport")
+	{
+		passportGroup.POST("/web/email/login/", userHandler.Login)
+		passportGroup.POST("/web/email/register/v2/", userHandler.Register)
+		passportGroup.GET("/web/logout/", userHandler.Logout)
+		passportGroup.POST("/account/info/v2/", userHandler.GetAccountInfo)
 	}
 }

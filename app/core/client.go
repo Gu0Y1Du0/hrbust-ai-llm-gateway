@@ -4,6 +4,7 @@ package core
 import (
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/go-resty/resty/v2"
@@ -11,9 +12,11 @@ import (
 
 // CozeAPIClient Coze API客户端
 type CozeAPIClient struct {
-	Client  *resty.Client
-	BaseURL string
-	APIKey  string
+	Client     *resty.Client
+	BaseURL    string
+	APIKey     string
+	sessionKey string       // 保存的 session_key
+	sessionMu  sync.RWMutex // 保护 sessionKey
 }
 
 // NewCozeAPIClient 创建新的Coze API客户端
@@ -45,10 +48,45 @@ func NewCozeAPIClient(baseURL, apiKey string) *CozeAPIClient {
 	}
 }
 
+// SetSessionKey 保存 session_key
+func (c *CozeAPIClient) SetSessionKey(sessionKey string) {
+	c.sessionMu.Lock()
+	c.sessionKey = sessionKey
+	c.sessionMu.Unlock()
+}
+
+// GetSessionKey 获取 session_key
+func (c *CozeAPIClient) GetSessionKey() string {
+	c.sessionMu.RLock()
+	defer c.sessionMu.RUnlock()
+	return c.sessionKey
+}
+
 // SetAuthHeaders 设置认证头
 func (c *CozeAPIClient) SetAuthHeaders(req *resty.Request) {
 	req.SetHeader("Authorization", fmt.Sprintf("Bearer %s", c.APIKey))
 	req.SetHeader("Content-Type", "application/json")
+}
+
+// SetAuthHeadersWithCookie 设置认证头并携带 session_key cookie
+// 自动使用保存的 session_key
+func (c *CozeAPIClient) SetAuthHeadersWithCookie(req *resty.Request) {
+	req.SetHeader("Authorization", fmt.Sprintf("Bearer %s", c.APIKey))
+	req.SetHeader("Content-Type", "application/json")
+	sessionKey := c.GetSessionKey()
+	if sessionKey != "" {
+		req.SetCookie(&http.Cookie{Name: "session_key", Value: sessionKey})
+	}
+}
+
+// SetAuthCookieOnly 仅使用 session_key cookie 认证，不添加 Authorization 头
+// 用于用户态接口（如 knowledge 相关接口），自动使用保存的 session_key
+func (c *CozeAPIClient) SetAuthCookieOnly(req *resty.Request) {
+	req.SetHeader("Content-Type", "application/json")
+	sessionKey := c.GetSessionKey()
+	if sessionKey != "" {
+		req.SetCookie(&http.Cookie{Name: "session_key", Value: sessionKey})
+	}
 }
 
 // HandleAPIError 通用错误处理

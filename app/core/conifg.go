@@ -14,6 +14,14 @@ import (
 type Config struct {
 	Coze    CozeConfig    `yaml:"coze"`
 	Gateway GatewayConfig `yaml:"gateway"`
+	Auth    AuthConfig    `yaml:"auth"`
+}
+
+// AuthConfig 统一认证配置
+type AuthConfig struct {
+	BaseURL  string `yaml:"base_url"`  // 认证服务基础URL
+	Username string `yaml:"username"`  // 统一认证账号
+	Password string `yaml:"password"`  // 统一认证密码
 }
 
 // CozeConfig Coze相关配置
@@ -100,6 +108,17 @@ func applyEnvOverrides(config *Config) {
 	}
 	if v := os.Getenv("GATEWAY_CORS_METHODS"); v != "" {
 		config.Gateway.CORS.AllowedMethods = strings.Split(v, ",")
+	}
+
+	// Auth 配置
+	if v := os.Getenv("COZE_AUTH_BASE_URL"); v != "" {
+		config.Auth.BaseURL = v
+	}
+	if v := os.Getenv("COZE_AUTH_USERNAME"); v != "" {
+		config.Auth.Username = v
+	}
+	if v := os.Getenv("COZE_AUTH_PASSWORD"); v != "" {
+		config.Auth.Password = v
 	}
 }
 

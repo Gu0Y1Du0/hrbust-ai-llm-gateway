@@ -12,6 +12,7 @@ type ServiceManager struct {
 	WorkflowSvc      *WorkflowService
 	KnowledgeSvc     *KnowledgeService
 	OpenAISvc        *OpenAIService
+	UserSvc          *UserService
 }
 
 // NewServiceManager 创建服务管理器
@@ -24,5 +25,6 @@ func NewServiceManager(client *core.CozeAPIClient) *ServiceManager {
 		WorkflowSvc:     NewWorkflowService(client),
 		KnowledgeSvc:    NewKnowledgeService(client),
 		OpenAISvc:       NewOpenAIService(client),
+		UserSvc:         NewUserService(client),
 	}
 }

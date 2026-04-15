@@ -21,6 +21,12 @@ func main() {
 	// 初始化客户端
 	client := core.NewCozeAPIClient(config.Coze.BaseURL, config.Coze.APIKey)
 
+	// 启动会话管理器（自动登录获取 session_key）
+	sessionManager := core.NewSessionManager(client, config.Auth)
+	if err := sessionManager.Start(); err != nil {
+		log.Fatalf("[ERROR]Failed to start session manager: %v", err)
+	}
+
 	// 初始化服务层
 	serviceManager := service.NewServiceManager(client)
 

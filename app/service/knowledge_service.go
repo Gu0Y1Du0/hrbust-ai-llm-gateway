@@ -176,9 +176,9 @@ type CreateDocumentRequest struct {
 // CreateDocumentResponse 创建文件响应
 type CreateDocumentResponse struct {
 	DocumentInfos []DocumentInfo `json:"document_infos,omitempty"` // 创建成功的文档信息列表
-	Code          int64          `json:"code,omitempty"`           // 响应码
-	Msg           string         `json:"msg,omitempty"`            // 响应信息
-	BaseResp      BaseResp       `json:"BaseResp"`                 // 基础响应（必选）
+	Code          int64          `json:"code"`                      // 响应码（0是有效值）
+	Msg           string         `json:"msg"`                       // 响应信息
+	BaseResp      *BaseResp      `json:"BaseResp,omitempty"`       // 基础响应（必选）
 }
 
 func (ks *KnowledgeService) CreateDocumentOpen(ctx context.Context, req CreateDocumentRequest) (*CreateDocumentResponse, error) {
@@ -277,7 +277,7 @@ type ListDocumentRequest struct {
 type TableColumn struct {
 	ID                 string     `json:"id,omitempty"`                   // 列id
 	ColumnName         string     `json:"column_name,omitempty"`          // 列名
-	IsSemantic         bool       `json:"is_semantic,omitempty"`          // 是否为语义匹配列
+	IsSemantic         *bool      `json:"is_semantic,omitempty"`          // 是否为语义匹配列（指针避免false被omitempty省略）
 	Sequence           string     `json:"sequence,omitempty"`             // 列在excel中的序号
 	ColumnType         ColumnType `json:"column_type,omitempty"`          // 列类型
 	ContainsEmptyValue bool       `json:"contains_empty_value,omitempty"` // 是否包含空值
@@ -324,31 +324,31 @@ type DocumentInfo struct {
 	/** 使用的bot数量 deprecated */
 	BotUsedCount int64 `json:"bot_used_count,omitempty"`
 	/** 创建时间 */
-	CreateTime int64 `json:"create_time,omitempty"`
+	CreateTime int64 `json:"create_time"` // 0是有效值，不能omitempty
 	/** 更新时间 */
-	UpdateTime     int64          `json:"update_time,omitempty"`
-	CreatorID      string         `json:"creator_id,omitempty"`      // 创建人
-	SliceCount     int64          `json:"slice_count,omitempty"`     // 包含分段数量
-	Type           string         `json:"type,omitempty"`            // 文件后缀 csv, pdf 等
-	Size           int64          `json:"size,omitempty"`            // 文件大小（字节数）
-	CharCount      int64          `json:"char_count,omitempty"`      // 字符数
-	Status         DocumentStatus `json:"status,omitempty"`          // 状态
-	HitCount       int64          `json:"hit_count,omitempty"`       // 命中次数
-	SourceType     DocumentSource `json:"source_type,omitempty"`     // 来源
-	UpdateType     UpdateType     `json:"update_type,omitempty"`     // 更新类型
-	UpdateInterval int64          `json:"update_interval,omitempty"` // 更新间隔
-	FormatType     FormatType     `json:"format_type,omitempty"`     // 文件类型
-	TableMeta      []TableColumn  `json:"table_meta,omitempty"`      // 表格类型元数据
-	WebURL         string         `json:"web_url,omitempty"`         // url地址
-	StatusDescript string         `json:"status_descript,omitempty"` // 状态的详细信息；如果切片失败，返回失败信息
-	SourceFileID   string         `json:"source_file_id,omitempty"`  // 源文件ID
-	IsDisconnect   bool           `json:"is_disconnect,omitempty"`   // 是否断开
-	SpaceID        string         `json:"space_id,omitempty"`        // 空间ID
+	UpdateTime    int64          `json:"update_time"`    // 0是有效值，不能omitempty
+	CreatorID     string         `json:"creator_id,omitempty"`      // 创建人
+	SliceCount    int64          `json:"slice_count"`               // 包含分段数量（0是有效值，需保留）
+	Type          string         `json:"type,omitempty"`            // 文件后缀 csv, pdf 等
+	Size          int64          `json:"size"`                      // 文件大小（字节数）
+	CharCount     int64          `json:"char_count"`                // 字符数
+	Status        DocumentStatus `json:"status"`                    // 状态（0是有效值）
+	HitCount      int64          `json:"hit_count"`                 // 命中次数
+	SourceType    DocumentSource `json:"source_type"`                // 来源（0是有效值）
+	UpdateType    UpdateType     `json:"update_type,omitempty"`     // 更新类型
+	UpdateInterval int64         `json:"update_interval,omitempty"` // 更新间隔
+	FormatType    FormatType     `json:"format_type,omitempty"`     // 文件类型
+	TableMeta     []TableColumn  `json:"table_meta,omitempty"`      // 表格类型元数据
+	WebURL        string         `json:"web_url"`                   // url地址（空字符串是有效值）
+	StatusDescript string         `json:"status_descript"`           // 状态的详细信息；如果切片失败，返回失败信息（空字符串是有效值）
+	SourceFileID  string         `json:"source_file_id,omitempty"`  // 源文件ID
+	IsDisconnect  bool           `json:"is_disconnect,omitempty"`   // 是否断开
+	SpaceID       string         `json:"space_id,omitempty"`        // 空间ID
 	/** 以下字段仅针对重构后的表格类型有用，用于前端判断
 	仅针对表格类型，是否允许编辑更新频率 */
 	EditableUpdateRule    bool          `json:"editable_update_rule,omitempty"`    // 表格类型：是否允许编辑更新频率
 	EditableAppendContent bool          `json:"editable_append_content,omitempty"` // 仅针对表格类型：是否允许添加内容/修改表结构
-	ChunkStrategy         ChunkStrategy `json:"chunk_strategy,omitempty"`          // 切片规则
+	ChunkStrategy         ChunkStrategy `json:"chunk_strategy,omitempty"`         // 切片规则
 	ImagexURI             string        `json:"imagex_uri,omitempty"`              // imagex存储的文件链接
 	DocOutline            string        `json:"doc_outline,omitempty"`             // 层级分段文档树Json（未使用）
 	/** 解析策略 */
@@ -803,6 +803,285 @@ func (ks *KnowledgeService) OpenGetBotInfo(ctx context.Context, req *OpenGetBotI
 	_, err := r.Get(ks.client.BaseURL + "/v1/bots/" + fmt.Sprintf("%d", req.BotID))
 	if err != nil {
 		return nil, fmt.Errorf("get bot info failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// ========== /api/knowledge/* 接口 (session_key cookie 认证) ==========
+
+// ListDocumentRequest 列出文档请求 (POST /api/knowledge/document/list)
+type ListDocumentApiRequest struct {
+	DatasetID   int64    `json:"dataset_id,string"`    // 知识库ID (必填)
+	DocumentIDs []string `json:"document_ids,omitempty"` // 文档ID列表
+	Page        *int32   `json:"page,omitempty"` // 页码
+	Size        *int32   `json:"size,omitempty"` // 每页大小
+	Keyword     *string  `json:"keyword,omitempty"` // 根据名称搜索
+	Base        *Base    `json:"Base,omitempty"`
+}
+
+// ListDocumentApi 列出文档 (POST /api/knowledge/document/list)
+func (ks *KnowledgeService) ListDocumentApi(ctx context.Context, req ListDocumentApiRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetBody(req).
+		SetResult(&resp)
+	ks.client.SetAuthHeadersWithCookie(r)
+
+	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/document/list")
+	if err != nil {
+		return nil, fmt.Errorf("list document failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// ListSliceRequest 列出切片请求 (POST /api/knowledge/slice/list)
+type ListSliceApiRequest struct {
+	DocumentID *int64  `json:"document_id,omitempty"` // 文档ID
+	Sequence   *int64  `json:"sequence,omitempty"`    // 序列号
+	Keyword    *string `json:"keyword,omitempty"`     // 关键词搜索
+	DatasetID  *int64  `json:"dataset_id,omitempty"`  // 知识库ID
+	PageSize   int64   `json:"page_size"`  // 每页大小 (必填)
+	Base       *Base   `json:"Base,omitempty"`
+}
+
+// ListSliceApi 列出切片 (POST /api/knowledge/slice/list)
+func (ks *KnowledgeService) ListSliceApi(ctx context.Context, req ListSliceApiRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetBody(req).
+		SetResult(&resp)
+	ks.client.SetAuthHeadersWithCookie(r)
+
+	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/slice/list")
+	if err != nil {
+		return nil, fmt.Errorf("list slice failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// DatasetDetailRequest 获取知识库详情请求 (POST /api/knowledge/detail)
+type DatasetDetailApiRequest struct {
+	DatasetIDs []string `json:"dataset_ids"`                    // 知识库ID列表 (必填)
+	SpaceID    int64    `json:"space_id,string"`              // Space ID (必填)
+	ProjectID  int64    `json:"project_id,string,omitempty"`  // 项目ID (可选)
+	Base       *Base    `json:"Base,omitempty"`
+}
+
+// DatasetDetailApi 获取知识库详情 (POST /api/knowledge/detail)
+func (ks *KnowledgeService) DatasetDetailApi(ctx context.Context, req DatasetDetailApiRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetBody(req).
+		SetResult(&resp)
+	ks.client.SetAuthCookieOnly(r)
+
+	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/detail")
+	if err != nil {
+		return nil, fmt.Errorf("get dataset detail failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// ReviewInput 审核输入
+type ReviewInput struct {
+	DocumentName string `json:"document_name"` // 文档名称
+	DocumentType string `json:"document_type"` // 文档类型
+	TosURI       string `json:"tos_uri"`       // TOS URI
+	DocumentID   *int64 `json:"document_id,omitempty"` // 文档ID
+}
+
+// CreateDocumentReviewRequest 创建文档审核请求 (POST /api/knowledge/review/create)
+type CreateDocumentReviewApiRequest struct {
+	DatasetID       string          `json:"dataset_id"`        // 知识库ID (必填)
+	Reviews         []*ReviewInput `json:"reviews"`           // 审核列表 (必填)
+	ChunkStrategy   *ChunkStrategy `json:"chunk_strategy,omitempty"`   // 切片策略
+	ParsingStrategy *ParsingStrategy `json:"parsing_strategy,omitempty"` // 解析策略
+	Base            *Base          `json:"Base,omitempty"`
+}
+
+// CreateDocumentReviewApi 创建文档审核 (POST /api/knowledge/review/create)
+func (ks *KnowledgeService) CreateDocumentReviewApi(ctx context.Context, req CreateDocumentReviewApiRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetBody(req).
+		SetResult(&resp)
+	ks.client.SetAuthCookieOnly(r)
+
+	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/review/create")
+	if err != nil {
+		return nil, fmt.Errorf("create document review failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// MGetDocumentReviewRequest 批量获取文档审核请求 (POST /api/knowledge/review/mget)
+type MGetDocumentReviewApiRequest struct {
+	DatasetID  string   `json:"dataset_id"`  // 知识库ID (必填，大数字用字符串传递)
+	ReviewIDs  []string `json:"review_ids"`  // 审核ID列表 (必填)
+	Base       *Base   `json:"Base,omitempty"`
+}
+
+// MGetDocumentReviewApi 批量获取文档审核 (POST /api/knowledge/review/mget)
+func (ks *KnowledgeService) MGetDocumentReviewApi(ctx context.Context, req MGetDocumentReviewApiRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetBody(req).
+		SetResult(&resp)
+	ks.client.SetAuthCookieOnly(r)
+
+	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/review/mget")
+	if err != nil {
+		return nil, fmt.Errorf("mget document review failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// SaveDocumentReviewRequest 保存文档审核请求 (POST /api/knowledge/review/save)
+type SaveDocumentReviewApiRequest struct {
+	DatasetID   int64  `json:"dataset_id"`  // 知识库ID (必填)
+	ReviewID    int64  `json:"review_id"`   // 审核ID (必填)
+	DocTreeJSON string `json:"doc_tree_json"` // 文档树JSON (必填)
+	Base       *Base  `json:"Base,omitempty"`
+}
+
+// SaveDocumentReviewApi 保存文档审核 (POST /api/knowledge/review/save)
+func (ks *KnowledgeService) SaveDocumentReviewApi(ctx context.Context, req SaveDocumentReviewApiRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetBody(req).
+		SetResult(&resp)
+	ks.client.SetAuthHeadersWithCookie(r)
+
+	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/review/save")
+	if err != nil {
+		return nil, fmt.Errorf("save document review failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// ========== /api/bot/* 接口 (session_key cookie 认证) ==========
+
+// CommonFileInfo 文件头信息
+type CommonFileInfo struct {
+	FileType string     `json:"file_type"`  // 文件类型/后缀
+	BizType  FileBizType `json:"biz_type"` // 业务类型
+}
+
+// FileBizType 文件业务类型
+type FileBizType int64
+
+const (
+	FileBizTypeUnknown FileBizType = 0
+	FileBizTypeBot     FileBizType = 1
+)
+
+// UploadFileData 上传文件返回数据
+type UploadFileData struct {
+	UploadURL string `json:"upload_url,omitempty"` // 上传URL
+	UploadURI string `json:"upload_uri,omitempty"` // 上传URI
+}
+
+// UploadFileResponse 上传文件响应
+type UploadFileResponse struct {
+	Code int64           `json:"code"`
+	Msg  string          `json:"msg"`
+	Data *UploadFileData `json:"data,omitempty"`
+}
+
+// UploadFileApiRequest 上传文件请求 (POST /api/bot/upload_file)
+type UploadFileApiRequest struct {
+	FileHead *CommonFileInfo `json:"file_head"` // 文件头信息
+	Data     string          `json:"data"`     // Base64编码的文件内容
+}
+
+// UploadFileApi 上传文件 (POST /api/bot/upload_file)
+func (ks *KnowledgeService) UploadFileApi(ctx context.Context, req UploadFileApiRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetBody(req).
+		SetResult(&resp)
+	ks.client.SetAuthHeadersWithCookie(r)
+
+	_, err := r.Post(ks.client.BaseURL + "/api/bot/upload_file")
+	if err != nil {
+		return nil, fmt.Errorf("upload file failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// ========== /api/knowledge/document/* 接口 (session_key cookie 认证) ==========
+
+// CreateDocumentApiRequest 创建文档请求 (POST /api/knowledge/document/create)
+type CreateDocumentApiRequest struct {
+	DatasetID        int64              `json:"dataset_id"`         // 知识库ID (必填)
+	FormatType      *FormatType        `json:"format_type,omitempty"` // 文档格式类型
+	DocumentBases   []*DocumentBase    `json:"document_bases,omitempty"` // 文档信息列表
+	ChunkStrategy   *ChunkStrategy     `json:"chunk_strategy,omitempty"` // 分片策略
+	SinkStrategy    *SinkStrategy      `json:"sink_strategy,omitempty"`  // 存储策略
+	IsAppend        bool               `json:"is_append,omitempty"`   // 是否追加
+	ParsingStrategy *ParsingStrategy   `json:"parsing_strategy,omitempty"` // 解析策略
+	IndexStrategy   *IndexStrategy     `json:"index_strategy,omitempty"`  // 索引策略
+	StorageStrategy *StorageStrategy   `json:"storage_strategy,omitempty"` // 存储策略
+}
+
+// CreateDocumentApi 创建文档 (POST /api/knowledge/document/create)
+func (ks *KnowledgeService) CreateDocumentApi(ctx context.Context, req CreateDocumentApiRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetBody(req).
+		SetResult(&resp)
+	ks.client.SetAuthHeadersWithCookie(r)
+
+	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/document/create")
+	if err != nil {
+		return nil, fmt.Errorf("create document failed: %w", err)
+	}
+
+	return resp, nil
+}
+
+// GetDocumentProgressApiRequest 获取文档进度请求 (POST /api/knowledge/document/progress/get)
+type GetDocumentProgressApiRequest struct {
+	DocumentIDs []string `json:"document_ids"` // 文档ID列表 (大数字用字符串传递)
+}
+
+// GetDocumentProgressApi 获取文档处理进度 (POST /api/knowledge/document/progress/get)
+func (ks *KnowledgeService) GetDocumentProgressApi(ctx context.Context, req GetDocumentProgressApiRequest) (map[string]interface{}, error) {
+	var resp map[string]interface{}
+
+	r := ks.client.Client.R().
+		SetContext(ctx).
+		SetBody(req).
+		SetResult(&resp)
+	ks.client.SetAuthCookieOnly(r)
+
+	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/document/progress/get")
+	if err != nil {
+		return nil, fmt.Errorf("get document progress failed: %w", err)
 	}
 
 	return resp, nil
