@@ -812,10 +812,10 @@ func (ks *KnowledgeService) OpenGetBotInfo(ctx context.Context, req *OpenGetBotI
 
 // ListDocumentRequest 列出文档请求 (POST /api/knowledge/document/list)
 type ListDocumentApiRequest struct {
-	DatasetID   int64    `json:"dataset_id,string"`    // 知识库ID (必填)
+	DatasetID   string   `json:"dataset_id"`    // 知识库ID (必填)
 	DocumentIDs []string `json:"document_ids,omitempty"` // 文档ID列表
-	Page        *int32   `json:"page,omitempty"` // 页码
-	Size        *int32   `json:"size,omitempty"` // 每页大小
+	Page        *int64   `json:"page,omitempty"` // 页码
+	Size        *int64   `json:"size,omitempty"` // 每页大小
 	Keyword     *string  `json:"keyword,omitempty"` // 根据名称搜索
 	Base        *Base    `json:"Base,omitempty"`
 }
@@ -954,8 +954,8 @@ func (ks *KnowledgeService) MGetDocumentReviewApi(ctx context.Context, req MGetD
 
 // SaveDocumentReviewRequest 保存文档审核请求 (POST /api/knowledge/review/save)
 type SaveDocumentReviewApiRequest struct {
-	DatasetID   int64  `json:"dataset_id"`  // 知识库ID (必填)
-	ReviewID    int64  `json:"review_id"`   // 审核ID (必填)
+	DatasetID   string `json:"dataset_id"`   // 知识库ID (必填)
+	ReviewID    string `json:"review_id"`    // 审核ID (必填)
 	DocTreeJSON string `json:"doc_tree_json"` // 文档树JSON (必填)
 	Base       *Base  `json:"Base,omitempty"`
 }
@@ -1035,7 +1035,7 @@ func (ks *KnowledgeService) UploadFileApi(ctx context.Context, req UploadFileApi
 
 // CreateDocumentApiRequest 创建文档请求 (POST /api/knowledge/document/create)
 type CreateDocumentApiRequest struct {
-	DatasetID        int64              `json:"dataset_id"`         // 知识库ID (必填)
+	DatasetID        string             `json:"dataset_id"`         // 知识库ID (必填)
 	FormatType      *FormatType        `json:"format_type,omitempty"` // 文档格式类型
 	DocumentBases   []*DocumentBase    `json:"document_bases,omitempty"` // 文档信息列表
 	ChunkStrategy   *ChunkStrategy     `json:"chunk_strategy,omitempty"` // 分片策略

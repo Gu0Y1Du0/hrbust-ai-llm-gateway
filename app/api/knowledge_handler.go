@@ -229,7 +229,7 @@ func (kh *KnowledgeHandler) ListDocumentApi(ctx context.Context, c *app.RequestC
 		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	if req.DatasetID == 0 {
+	if req.DatasetID == "" {
 		c.JSON(consts.StatusBadRequest, map[string]string{"error": "dataset_id is required"})
 		return
 	}
@@ -333,11 +333,11 @@ func (kh *KnowledgeHandler) SaveDocumentReviewApi(ctx context.Context, c *app.Re
 		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	if req.DatasetID == 0 {
+	if req.DatasetID == "" {
 		c.JSON(consts.StatusBadRequest, map[string]string{"error": "dataset_id is required"})
 		return
 	}
-	if req.ReviewID == 0 {
+	if req.ReviewID == "" {
 		c.JSON(consts.StatusBadRequest, map[string]string{"error": "review_id is required"})
 		return
 	}
@@ -377,7 +377,7 @@ func (kh *KnowledgeHandler) CreateDocumentApi(ctx context.Context, c *app.Reques
 		c.JSON(consts.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	if req.DatasetID == 0 {
+	if req.DatasetID == "" {
 		c.JSON(consts.StatusBadRequest, map[string]string{"error": "dataset_id is required"})
 		return
 	}
