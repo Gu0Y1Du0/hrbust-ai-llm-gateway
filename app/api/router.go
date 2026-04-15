@@ -141,4 +141,8 @@ func RegisterRoutes(h *server.Hertz, serviceManager *service.ServiceManager) {
 		passportGroup.GET("/web/logout/", userHandler.Logout)
 		passportGroup.POST("/account/info/v2/", userHandler.GetAccountInfo)
 	}
+
+	// local_storage 路由 (代理到 coze 后端，带 Cookie 转发)
+	// 使用 *file 捕获包含斜杠的完整文件路径
+	h.GET("/local_storage/:bucket/*file", knowledgeHandler.LocalStorageProxy)
 }

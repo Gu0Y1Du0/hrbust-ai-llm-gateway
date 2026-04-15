@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"hrbust.edu.cn/hrbust-ai-llm-gateway/app/core"
+
+	"github.com/go-resty/resty/v2"
 )
 
 type KnowledgeService struct {
@@ -17,6 +19,37 @@ func NewKnowledgeService(client *core.CozeAPIClient) *KnowledgeService {
 	return &KnowledgeService{
 		client: client,
 	}
+}
+
+// GetBaseURL 获取 Coze API BaseURL
+func (ks *KnowledgeService) GetBaseURL() string {
+	return ks.client.BaseURL
+}
+
+// GetLocalStorageBaseURL 获取 local_storage 代理目标 URL
+func (ks *KnowledgeService) GetLocalStorageBaseURL() string {
+	return ks.client.LocalStorageBaseURL
+}
+
+// GetClient 获取 CozeAPIClient
+func (ks *KnowledgeService) GetClient() *core.CozeAPIClient {
+	return ks.client
+}
+
+// postWithSessionRetry 发送 POST 请求，如果 session 过期则自动重试
+func (ks *KnowledgeService) postWithSessionRetry(ctx context.Context, req *resty.Request, url string) (*resty.Response, error) {
+	return ks.client.DoRequestWithSessionRetry(func() (*resty.Response, error) {
+		ks.client.SetAuthCookieOnly(req)
+		return req.Post(url)
+	})
+}
+
+// GetWithSessionRetry 发送 GET 请求，如果 session 过期则自动重试
+func (ks *KnowledgeService) GetWithSessionRetry(req *resty.Request, url string) (*resty.Response, error) {
+	return ks.client.DoRequestWithSessionRetry(func() (*resty.Response, error) {
+		ks.client.SetAuthCookieOnly(req)
+		return req.Get(url)
+	})
 }
 
 // ListKnowledgeRequest 列出知识库列表请求 (与浏览器 /api/knowledge/list 兼容)
@@ -884,9 +917,12 @@ func (ks *KnowledgeService) DatasetDetailApi(ctx context.Context, req DatasetDet
 		SetResult(&resp)
 	ks.client.SetAuthCookieOnly(r)
 
-	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/detail")
+	httpResp, err := ks.postWithSessionRetry(ctx, r, ks.client.BaseURL+"/api/knowledge/detail")
 	if err != nil {
 		return nil, fmt.Errorf("get dataset detail failed: %w", err)
+	}
+	if httpResp.StatusCode() >= 400 {
+		return nil, fmt.Errorf("get dataset detail failed: status=%d, body=%s", httpResp.StatusCode(), string(httpResp.Body()))
 	}
 
 	return resp, nil
@@ -919,9 +955,12 @@ func (ks *KnowledgeService) CreateDocumentReviewApi(ctx context.Context, req Cre
 		SetResult(&resp)
 	ks.client.SetAuthCookieOnly(r)
 
-	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/review/create")
+	httpResp, err := ks.postWithSessionRetry(ctx, r, ks.client.BaseURL+"/api/knowledge/review/create")
 	if err != nil {
 		return nil, fmt.Errorf("create document review failed: %w", err)
+	}
+	if httpResp.StatusCode() >= 400 {
+		return nil, fmt.Errorf("create document review failed: status=%d, body=%s", httpResp.StatusCode(), string(httpResp.Body()))
 	}
 
 	return resp, nil
@@ -944,9 +983,12 @@ func (ks *KnowledgeService) MGetDocumentReviewApi(ctx context.Context, req MGetD
 		SetResult(&resp)
 	ks.client.SetAuthCookieOnly(r)
 
-	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/review/mget")
+	httpResp, err := ks.postWithSessionRetry(ctx, r, ks.client.BaseURL+"/api/knowledge/review/mget")
 	if err != nil {
 		return nil, fmt.Errorf("mget document review failed: %w", err)
+	}
+	if httpResp.StatusCode() >= 400 {
+		return nil, fmt.Errorf("mget document review failed: status=%d, body=%s", httpResp.StatusCode(), string(httpResp.Body()))
 	}
 
 	return resp, nil
@@ -1079,9 +1121,12 @@ func (ks *KnowledgeService) GetDocumentProgressApi(ctx context.Context, req GetD
 		SetResult(&resp)
 	ks.client.SetAuthCookieOnly(r)
 
-	_, err := r.Post(ks.client.BaseURL + "/api/knowledge/document/progress/get")
+	httpResp, err := ks.postWithSessionRetry(ctx, r, ks.client.BaseURL+"/api/knowledge/document/progress/get")
 	if err != nil {
 		return nil, fmt.Errorf("get document progress failed: %w", err)
+	}
+	if httpResp.StatusCode() >= 400 {
+		return nil, fmt.Errorf("get document progress failed: status=%d, body=%s", httpResp.StatusCode(), string(httpResp.Body()))
 	}
 
 	return resp, nil

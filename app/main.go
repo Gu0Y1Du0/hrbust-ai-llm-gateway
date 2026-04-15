@@ -20,6 +20,7 @@ func main() {
 
 	// 初始化客户端
 	client := core.NewCozeAPIClient(config.Coze.BaseURL, config.Coze.APIKey)
+	client.SetLocalStorageBaseURL(config.Coze.LocalStorageBaseURL)
 
 	// 启动会话管理器（自动登录获取 session_key）
 	sessionManager := core.NewSessionManager(client, config.Auth)

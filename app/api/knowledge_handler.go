@@ -3,8 +3,10 @@ package api
 import (
 	"context"
 	"fmt"
+	"log"
 
 	"github.com/cloudwego/hertz/pkg/app"
+	"github.com/cloudwego/hertz/pkg/common/hlog"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 	"hrbust.edu.cn/hrbust-ai-llm-gateway/app/service"
 )
@@ -407,4 +409,44 @@ func (kh *KnowledgeHandler) GetDocumentProgressApi(ctx context.Context, c *app.R
 		return
 	}
 	c.JSON(consts.StatusOK, resp)
+}
+
+// LocalStorageProxy 代理 local_storage 请求到 coze 后端
+// @router /local_storage/:bucket/*file [GET]
+func (kh *KnowledgeHandler) LocalStorageProxy(ctx context.Context, c *app.RequestContext) {
+	bucket := c.Param("bucket")
+	file := c.Param("file")
+	queryString := string(c.Request.URI().QueryString())
+
+	// 去除 file 参数前导的 /
+	if len(file) > 0 && file[0] == '/' {
+		file = file[1:]
+	}
+
+	log.Printf("[LocalStorageProxy] bucket=%s, file=%s, queryString=%s", bucket, file, queryString)
+
+	// 构建上游 URL（包含 query string）
+	upstreamURL := fmt.Sprintf("%s/%s/%s?%s",
+		kh.serviceManager.KnowledgeSvc.GetLocalStorageBaseURL(), bucket, file, queryString)
+
+	// hlog.Infof("[LocalStorageProxy] upstreamURL=%s", upstreamURL)
+	log.Printf("[LocalStorageProxy] upstreamURL=%s", upstreamURL)
+
+	// 使用 resty 发送 GET 请求，转发网关持有的 session_key cookie
+	client := kh.serviceManager.KnowledgeSvc.GetClient()
+	req := client.Client.R()
+	client.SetAuthCookieOnly(req)
+
+	hlog.Infof("[LocalStorageProxy] sending request to upstream, baseURL=%s", kh.serviceManager.KnowledgeSvc.GetBaseURL())
+	resp, err := kh.serviceManager.KnowledgeSvc.GetWithSessionRetry(req, upstreamURL)
+	if err != nil {
+		hlog.Errorf("[LocalStorageProxy] upstream request failed: %v", err)
+		c.JSON(consts.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+
+	hlog.Infof("[LocalStorageProxy] upstream response status=%d, contentType=%s, bodyLen=%d", resp.StatusCode(), resp.Header().Get("Content-Type"), len(resp.Body()))
+
+	// 转发响应头和响应体
+	c.Data(resp.StatusCode(), resp.Header().Get("Content-Type"), resp.Body())
 }

@@ -26,11 +26,12 @@ type AuthConfig struct {
 
 // CozeConfig Coze相关配置
 type CozeConfig struct {
-	BaseURL string        `yaml:"api_base_url"`
-	APIKey  string        `yaml:"api_key"`
-	Timeout time.Duration `yaml:"timeout"`
-	MaxRetries int        `yaml:"max_retries"`
-	RateLimit  RateLimitConfig `yaml:"rate_limit"`
+	BaseURL                string             `yaml:"api_base_url"`
+	LocalStorageBaseURL    string             `yaml:"local_storage_base_url"` // local_storage 代理目标 URL
+	APIKey                 string             `yaml:"api_key"`
+	Timeout                time.Duration      `yaml:"timeout"`
+	MaxRetries             int               `yaml:"max_retries"`
+	RateLimit              RateLimitConfig   `yaml:"rate_limit"`
 }
 
 // RateLimitConfig 限流配置
@@ -74,6 +75,9 @@ func applyEnvOverrides(config *Config) {
 	// Coze 配置
 	if v := os.Getenv("COZE_API_BASE_URL"); v != "" {
 		config.Coze.BaseURL = v
+	}
+	if v := os.Getenv("COZE_LOCAL_STORAGE_BASE_URL"); v != "" {
+		config.Coze.LocalStorageBaseURL = v
 	}
 	if v := os.Getenv("COZE_API_KEY"); v != "" {
 		config.Coze.APIKey = v

@@ -3,20 +3,27 @@ package core
 
 import (
 	"fmt"
+	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/go-resty/resty/v2"
 )
 
+// SessionExpiredHandler session 过期时的回调类型
+type SessionExpiredHandler func() error
+
 // CozeAPIClient Coze API客户端
 type CozeAPIClient struct {
-	Client     *resty.Client
-	BaseURL    string
-	APIKey     string
-	sessionKey string       // 保存的 session_key
-	sessionMu  sync.RWMutex // 保护 sessionKey
+	Client                *resty.Client
+	BaseURL               string
+	LocalStorageBaseURL   string // local_storage 代理目标 URL
+	APIKey                string
+	sessionKey            string       // 保存的 session_key
+	sessionMu             sync.RWMutex // 保护 sessionKey
+	sessionExpiredHandler SessionExpiredHandler
 }
 
 // NewCozeAPIClient 创建新的Coze API客户端
@@ -48,6 +55,11 @@ func NewCozeAPIClient(baseURL, apiKey string) *CozeAPIClient {
 	}
 }
 
+// SetLocalStorageBaseURL 设置 local_storage 代理目标 URL
+func (c *CozeAPIClient) SetLocalStorageBaseURL(url string) {
+	c.LocalStorageBaseURL = url
+}
+
 // SetSessionKey 保存 session_key
 func (c *CozeAPIClient) SetSessionKey(sessionKey string) {
 	c.sessionMu.Lock()
@@ -60,6 +72,42 @@ func (c *CozeAPIClient) GetSessionKey() string {
 	c.sessionMu.RLock()
 	defer c.sessionMu.RUnlock()
 	return c.sessionKey
+}
+
+// SetSessionExpiredHandler 设置 session 过期回调
+func (c *CozeAPIClient) SetSessionExpiredHandler(handler SessionExpiredHandler) {
+	c.sessionExpiredHandler = handler
+}
+
+// IsSessionExpired 检测响应是否是 session 失效
+func (c *CozeAPIClient) IsSessionExpired(resp *resty.Response) bool {
+	if resp == nil {
+		return false
+	}
+	body := string(resp.Body())
+	return resp.StatusCode() == 200 &&
+		(strings.Contains(body, "session not exist") ||
+			strings.Contains(body, "700012006"))
+}
+
+// DoRequestWithSessionRetry 执行请求，如果 session 过期则自动重试
+func (c *CozeAPIClient) DoRequestWithSessionRetry(requestFunc func() (*resty.Response, error)) (*resty.Response, error) {
+	resp, err := requestFunc()
+	if err != nil {
+		return resp, err
+	}
+
+	if c.IsSessionExpired(resp) && c.sessionExpiredHandler != nil {
+		log.Printf("[CozeAPIClient] Session expired, calling handler to re-login...")
+		if reErr := c.sessionExpiredHandler(); reErr != nil {
+			return resp, fmt.Errorf("session refresh failed: %w", reErr)
+		}
+		log.Printf("[CozeAPIClient] Session refreshed, retrying request...")
+		// 重新执行请求
+		return requestFunc()
+	}
+
+	return resp, nil
 }
 
 // SetAuthHeaders 设置认证头

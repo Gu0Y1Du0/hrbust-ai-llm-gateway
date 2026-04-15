@@ -1,3 +1,4 @@
+ARG CACHEBUST=1
 FROM golang:1.25-alpine AS builder
 
 WORKDIR /app
@@ -5,6 +6,9 @@ ENV GOPROXY=https://goproxy.cn,direct
 ENV GO111MODULE=on
 COPY go.mod go.sum ./
 RUN go mod download
+
+# Cache bust: rebuild when source files change
+ARG CACHEBUST
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -o server ./app
 
